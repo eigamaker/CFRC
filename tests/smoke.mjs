@@ -1,0 +1,99 @@
+import { chromium } from 'playwright'
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || '/usr/bin/chromium',
+  args: ['--no-sandbox'],
+})
+const page = await browser.newPage({ viewport: { width: 1440, height: 960 } })
+const errors = []
+page.on('pageerror', (e) => {
+  errors.push(e)
+  console.error(e)
+})
+page.on('console', (m) => {
+  if (m.type() === 'error') console.log(m.text())
+})
+await page.goto(process.env.RC_URL || 'http://localhost:3000/', { waitUntil: 'networkidle' })
+await page.screenshot({ path: '/tmp/main.png' })
+page.setDefaultTimeout(5000)
+import assert from 'node:assert/strict'
+const click = (s) => page.getByRole('button', { name: s }).first().click()
+const snap = async (s) => {
+  await page.waitForTimeout(320)
+  await page.screenshot({ path: '/tmp/' + s + '.png' })
+}
+const close = () => page.keyboard.press('Escape')
+await click('View profile')
+await snap('bio')
+await click('Scout 2h')
+await click('Watch film')
+await click('Game tape 1')
+await close()
+await click('Make offer')
+await click('Confirm')
+await close()
+await click('Prospects')
+await snap('list')
+await page.locator('input[type=checkbox]').nth(0).check()
+await page.locator('input[type=checkbox]').nth(1).check()
+await click('Compare')
+await click(/^Back$/)
+await click('Recruiting Map')
+await snap('map')
+for (const name of [
+  'Film Room',
+  'Roster',
+  'Gameday',
+  'Rankings',
+  'My Recruits',
+  'Career',
+  'NIL & Finances',
+  'Visits',
+  'Calendar',
+  'Transfer Portal',
+  'National Network',
+  'Big Board',
+  'The Office',
+])
+  await page.locator('nav').getByText(name, { exact: true }).click()
+await click('Advance Week')
+await page.waitForSelector('.busy', { state: 'hidden' })
+await page.waitForSelector('text=Week 2 · Offseason')
+await page.reload({ waitUntil: 'networkidle' })
+assert.match(await page.locator('.date').innerText(), /Week 2/)
+await click('Advance options')
+await click('Next key date')
+await page.waitForSelector('text=Week 3 · Offseason')
+await page.getByText('Marcus Reed · A second opinion').first().click()
+await click('Send a regional scout')
+await close()
+await click('Advance options')
+await click('Next key date')
+await page.waitForSelector('.broadcast')
+await snap('show')
+await click('Reveal now')
+await snap('winner')
+await click('Continue')
+page.on('dialog', (dialog) => dialog.accept())
+await page.locator('.save').click()
+await page.getByText('Save', { exact: true }).first().click()
+await page.getByText('Load', { exact: true }).first().waitFor()
+await close()
+await click('Advance Week')
+await page.waitForSelector('text=Week 13 · Offseason')
+await page.locator('.save').click()
+await page.getByText('Load', { exact: true }).first().click()
+await page.waitForSelector('text=Week 12 · Offseason')
+await page.locator('.school').click()
+await page.locator('.dialog select').nth(2).selectOption('90')
+await click('Start career')
+await page.waitForSelector('text=Week 1 · Offseason')
+assert.notEqual(await page.locator('.school b').innerText(), 'Oregon')
+await click('Settings')
+await click('Language')
+await close()
+await page.setViewportSize({ width: 1366, height: 768 })
+await snap('jp')
+await page.setViewportSize({ width: 390, height: 844 })
+await snap('small')
+await browser.close()
+assert.equal(errors.length, 0)
