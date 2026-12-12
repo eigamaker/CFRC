@@ -134,7 +134,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
   if (portal && !g.day)
     return (
       <Panel title={t('Transfer window · Week 49', '移籍期間 · 第49週')}>
-        <div className="scene sc1" />
+        <div className="scene transfer" />
         <div className="pad">
           <p>
             {t(
@@ -152,6 +152,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
     <>
       {!compact && (
         <div className="tools">
+          {portal && <div className="scene transfer openWindow" />}
           <div className="row filters">
             <label className="query">
               <Search size={16} />
@@ -834,6 +835,15 @@ export function Deal({ p, view }: { p: Player; view: View }) {
     </Shell>
   )
 }
+
+function filmArt(position: string) {
+  if (position === 'QB') return 'qb'
+  if (position === 'K' || position === 'P') return 'tile sideline'
+  if (['WR', 'TE', 'CB', 'S'].includes(position)) return 'tile catch'
+  if (position === 'RB' || position === 'LB') return 'scene gameday'
+  return 'tile linePlay'
+}
+
 export function Films() {
   const { t, g, open, save } = useGame()
   return (
@@ -846,7 +856,7 @@ export function Films() {
             (p) =>
               p && (
                 <article key={p.id}>
-                  <button className={'thumb tile art' + (p.id % 3)} onClick={() => open('clip', p)}>
+                  <button className={'thumb ' + filmArt(P[p.pos])} onClick={() => open('clip', p)}>
                     <Play fill="white" />
                   </button>
                   <Person p={p} />

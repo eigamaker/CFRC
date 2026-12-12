@@ -152,7 +152,9 @@ export function Office() {
       <section className={'hero h' + slide}>
         {seasonal && slide === 0 ? (
           <>
-            <div className={'picture scene ' + (signing ? 'sc2' : market ? 'sc0' : 'sc1')} />
+            <div
+              className={'picture ' + (signing ? 'tile signing' : market ? 'scene transfer' : 'scene gameday')}
+            />
             <div className="shade" />
             <div className="heroText">
               <div className="kicker">
@@ -194,7 +196,7 @@ export function Office() {
           </>
         ) : (
           <>
-            <div key={slide} className={'picture ' + (slide === 0 ? 'qb' : 'tile art' + (slide - 1))} />
+            <div key={slide} className={'picture ' + ['qb', 'tile catch', 'tile linePlay'][slide]} />
             <div className="shade" />
             <div className="heroText" key={'txt' + slide}>
               <div className="kicker">
@@ -244,7 +246,8 @@ export function Office() {
       <Board page="office" />
       <div className="stack">
         <Messages compact />
-        <section className="classCard scene sc1">
+        <section className="classCard">
+          <div className="picture tile signing" />
           <div className="kicker">
             {t('Recruiting class', '獲得クラス')} · {g.year + 1}
           </div>
@@ -280,8 +283,8 @@ export function Calendar() {
   ]
   return (
     <Panel title={g.year + ' / ' + t('Season calendar', '年間予定')}>
+      <div className="scene campus" />
       <div className="pad">
-        <div className="scene sc0" />
         {events.map(([w, a, b]) => (
           <div key={w} className="line">
             <b>
@@ -451,7 +454,7 @@ export function Games() {
 
   return (
     <Panel title={t('Schedule', '試合日程') + ' · ' + team.wins + '–' + team.loss}>
-      <div className="scene sc1" />
+      <div className="scene gameday" />
       <div className="pad">
         {matches.map((m) => (
           <button
@@ -498,7 +501,7 @@ export function Games() {
             </h2>
             {live ? (
               <>
-                <div className="scene sc1" />
+                <div className="scene gameday" />
                 <h3>
                   {last
                     ? (last.q > 4 ? 'OT' : 'Q' + last.q) +

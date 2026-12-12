@@ -847,32 +847,76 @@ tr[draggable] {
   background: #eaf0fd;
   color: #3b67a0;
 }
+/* Three panoramic strips. Overscan the joins and keep the focal point on small screens. */
 .scene {
-  background-image: url(/scenes.webp);
-  background-size: 100% 300%;
-  background-position: center top;
+  background: #082b25 url(/scenes.webp) no-repeat;
+  background-size: auto 305%;
+  width: 100%;
   aspect-ratio: 4.5;
+  min-height: 138px;
 }
-.sc1 {
-  background-position: center center;
+.campus {
+  background-position: 70% top;
 }
-.sc2 {
-  background-position: center bottom;
+.gameday {
+  background-position: 54% 49.8%;
 }
+.transfer {
+  background-position: 56% bottom;
+}
+.openWindow {
+  border-radius: 12px;
+  min-height: 110px;
+}
+@media (min-width: 800px) {
+  .openWindow {
+    aspect-ratio: 6.5;
+    background-size: 100% auto;
+    background-position-y: 89%;
+  }
+}
+/* Leave clear space to the left of the athlete for the office headlines. */
+.picture.scene {
+  aspect-ratio: auto;
+  background-position-x: 40%;
+}
+@media (max-width: 550px) {
+  .picture.scene {
+    background-position-x: 49%;
+  }
+}
+
+/* Each cell of the action sheet is 3:2. Crop it like cover, even on a wide hero. */
 .tile {
-  background-image: url(/action.webp);
-  background-size: 200% 200%;
+  container-type: size;
+  overflow: hidden;
 }
-.art0 {
-  background-position: left top;
+.thumb.tile {
+  position: relative;
+  isolation: isolate;
 }
-.art1 {
+.tile:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: max(100%, 150cqh);
+  aspect-ratio: 1.5;
+  left: 50%;
+  top: var(--focus, 30%);
+  transform: translate(-50%, calc(-1 * var(--focus, 30%)));
+  background: url(/action.webp) no-repeat;
+  background-size: 201% 201%;
+}
+.tile.catch {
+  --focus: 0%;
+}
+.tile.linePlay:before {
   background-position: right top;
 }
-.art2 {
+.tile.sideline:before {
   background-position: left bottom;
 }
-.art3 {
+.signing:before {
   background-position: right bottom;
 }
 .classCard {
@@ -882,7 +926,7 @@ tr[draggable] {
   position: relative;
   isolation: isolate;
 }
-.classCard:before {
+.classCard:after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1126,6 +1170,12 @@ input {
   border-radius: 8px;
   color: white;
   margin-bottom: 16px;
+}
+.thumb.scene {
+  min-height: 0;
+}
+.thumb.qb {
+  background-size: cover;
 }
 .thumb svg {
   filter: drop-shadow(0 0 12px black);
@@ -1586,9 +1636,6 @@ input {
   .actions .btn {
     padding-inline: 8px;
   }
-  .classCard {
-    background-size: auto 300%;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -1661,11 +1708,6 @@ input {
 .forecast .meter {
   margin: 0;
   height: 12px;
-}
-.picture.scene {
-  aspect-ratio: auto;
-  background-size: auto 300%;
-  background-position-x: 65%;
 }
 .replies {
   padding: 14px;

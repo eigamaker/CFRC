@@ -577,7 +577,7 @@ function App({
           </Shell>
         ) : v === 'help' ? (
           <Shell title={t('Field guide', 'プレイガイド')}>
-            <div className="scene sc0" />
+            <div className="scene campus" />
             <div className="pad guide">
               <h3>01 / {t('Build a shortlist', '候補を選ぶ')}</h3>
               <p>
