@@ -875,16 +875,14 @@ tr[draggable] {
 .art3 {
   background-position: right bottom;
 }
-.classCard,
-.intro {
+.classCard {
   padding: 23px 24px;
   color: #fff;
   aspect-ratio: auto;
   position: relative;
   isolation: isolate;
 }
-.classCard:before,
-.intro:before {
+.classCard:before {
   content: '';
   position: absolute;
   inset: 0;

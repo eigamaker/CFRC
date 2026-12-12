@@ -3,12 +3,52 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#092f26" />
+    <meta name="theme-color" content="#041c17" />
     <link rel="icon" href="/rc.svg" />
-    <title>RC — Recruiting Coordinator</title>
+    <title>Recruiting Coordinator | College Football Recruiting Simulator</title>
+    <meta
+      name="description"
+      content="Play a college football recruiting game in your browser. Create your coach, pick from 138 schools, scout 5,000 prospects each year and negotiate NIL deals."
+    />
+    <meta property="og:title" content="Recruiting Coordinator | College Football Recruiting Simulator" />
+    <meta
+      property="og:description"
+      content="Create your coach and recruit the next class of college football stars. Choose from 138 schools and scout 5,000 prospects every season."
+    />
+    <meta property="og:type" content="website" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Recruiting Coordinator",
+        "description": "A single-player college football recruiting simulation. Scout high school players, manage visits and NIL offers, and recruit transfers.",
+        "genre": ["Sports", "Simulation"],
+        "inLanguage": ["en", "ja"],
+        "gamePlatform": "Web browser",
+        "playMode": "https://schema.org/SinglePlayer",
+        "isAccessibleForFree": true
+      }
+    </script>
   </head>
   <body style="margin: 0">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        style="
+          background: #041c17;
+          color: #fffdf3;
+          min-height: 100vh;
+          padding: 12vh 7vw;
+          font-family: sans-serif;
+        "
+      >
+        <h1>Recruiting Coordinator</h1>
+        <p style="color: inherit">
+          Create a coach, choose one of 138 college football schools and scout 5,000 prospects each
+          season. Negotiate NIL deals and earn commitments before signing day.
+        </p>
+        <noscript>Enable JavaScript to play this game in your browser.</noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

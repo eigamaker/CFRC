@@ -1,3 +1,4 @@
+import { Coach } from './Coach'
 import { useState, useEffect } from 'react'
 import {
   ChevronRight,
@@ -15,7 +16,7 @@ import {
   GraduationCap,
   UserRound,
 } from 'lucide-react'
-import { Face, Mark, Panel, Stars, Person, Meter, Field, Toggle, useGame, date } from './ui'
+import { Mark, Panel, Stars, Person, Meter, Field, Toggle, useGame, date } from './ui'
 import {
   standings,
   locate,
@@ -627,7 +628,7 @@ export function Career() {
         on={() => open('new')}
       >
         <div className="bio">
-          <Face n={8 + g.bg} adult size={88} />
+          <Coach game={g} size={88} />
           <div>
             <h1>{g.name}</h1>
             {roles[g.level]} · {S[g.me].name}

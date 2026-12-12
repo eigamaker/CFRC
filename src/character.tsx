@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { rnd } from './engine'
 
 export const ink = '#141623'
-const skinTones = [
+export const skinTones = [
   ['#b56533', '#783524', '#f4a64b'],
   ['#824330', '#532335', '#ca7751'],
   ['#ffbf89', '#c56a4a', '#ffe2ac'],
@@ -12,7 +12,7 @@ const skinTones = [
   ['#f5b782', '#bd624c', '#ffd59d'],
   ['#733e34', '#431f2b', '#bb7255'],
 ]
-const dyes = [
+export const dyes = [
   ['#151924', '#384457'],
   ['#472225', '#954233'],
   ['#f8b83b', '#ffe491'],

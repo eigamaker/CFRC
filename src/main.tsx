@@ -34,18 +34,8 @@ import {
   LoaderCircle,
   type LucideIcon,
 } from 'lucide-react'
-import { schools as S, states, rules, roles, backgrounds } from './schools'
-import {
-  type Game,
-  type Story,
-  type Player,
-  type Pair,
-  create,
-  locate,
-  money,
-  margin,
-  you,
-} from './engine'
+import { schools as S, rules, roles } from './schools'
+import { type Game, type Story, type Player, type Pair, locate, money, margin, you } from './engine'
 import { C, type Page, type View, Face, Shell, Mark, date, Field, MapView, useGame, colors } from './ui'
 import { Album, Career, Calendar, Messages, Office, World, Games, Roster } from './program'
 import { Board, Films, Profile, Deal, ActButton } from './recruit'
@@ -55,6 +45,9 @@ import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
 import './broadcast.css'
+import { Landing } from './Landing'
+import { Coach } from './Coach'
+import { valid } from './save'
 const nav: [Page, LucideIcon, string, string][] = [
   ['office', LayoutDashboard, 'The Office', 'オフィス'],
   ['inbox', Inbox, 'Inbox', '受信箱'],
@@ -78,117 +71,6 @@ const labels: Record<number, Pair> = {
   3: ['Recruiting', 'リクルート'],
   8: ['Program', 'チーム'],
   12: ['Around the game', '記録・キャリア'],
-}
-function NewGame({ start }: { start: (g: Game) => void }) {
-  const { t } = useGame(),
-    [team, pick] = useState(0),
-    [player, name] = useState('Alex Morgan'),
-    [bg, choose] = useState(2),
-    [home, state] = useState('OR'),
-    [alma, school] = useState(0),
-    [seed, change] = useState('')
-  const schools = S.map((s, i) => (
-    <option value={i} key={i}>
-      {s.name} · {s.conf}
-    </option>
-  ))
-  return (
-    <Shell title={t('New career', '新規キャリア')} wide>
-      <div className="intro scene sc0">
-        <h1>Recruiting Coordinator</h1>
-        <b>Every star has a story.</b>
-      </div>
-      <div className="pad">
-        <div className="two">
-          <div>
-            <label>
-              {t('Name', '名前')}
-              <input value={player} maxLength={28} onChange={(e) => name(e.target.value)} />
-            </label>
-            <label>
-              {t('Home state', '出身州')}
-              <select value={home} onChange={(e) => state(e.target.value)}>
-                {states.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('Alma mater', '母校')}
-              <select value={alma} onChange={(e) => school(+e.target.value)}>
-                {schools}
-              </select>
-            </label>
-          </div>
-          <div>
-            <label>
-              {t('Starting school', '勤務先')}
-              <select value={team} onChange={(e) => pick(+e.target.value)}>
-                {schools}
-              </select>
-            </label>
-            <label>
-              {t('Background', '経歴')}
-              <select value={bg} onChange={(e) => choose(+e.target.value)}>
-                {backgrounds.map((s, i) => (
-                  <option key={s} value={i}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('World seed', 'シード')}
-              <input
-                type="number"
-                placeholder={t('Random each career', '毎回ランダム')}
-                value={seed}
-                onChange={(e) => change(e.target.value)}
-              />
-            </label>
-          </div>
-        </div>
-        <div className="line">
-          <Mark i={team} big />
-          <b>
-            {S[team].name} · {S[team].state} / {S[team].rating} OVR
-          </b>
-          <button
-            className="btn primary"
-            disabled={!player.trim()}
-            onClick={() => {
-              if (
-                confirm(
-                  t(
-                    'Replace the autosave? Save a manual copy first to keep this career.',
-                    '自動保存を置き換えますか？現在のキャリアを残す場合は先に手動で保存してください。',
-                  ),
-                )
-              )
-                start(
-                  create(team, player.trim(), seed === '' ? undefined : Number(seed), bg, home, alma),
-                )
-            }}
-          >
-            {t('Start career', '開始')}
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </div>
-    </Shell>
-  )
-}
-function valid(data: any): data is Game {
-  return (
-    data?.version === 1 &&
-    data.teams?.length === S.length &&
-    !!data.teams[data.me]?.players &&
-    data.pool?.length >= 5000 &&
-    Array.isArray(data.board) &&
-    Array.isArray(data.mail) &&
-    data.week >= 1 &&
-    data.week <= 52
-  )
 }
 function Saves({ start }: { start: (g: Game) => void }) {
   const { t, g, save } = useGame(),
@@ -294,9 +176,58 @@ function Reply({ e }: { e: Story }) {
     </div>
   )
 }
-function App({ initial }: { initial: Game | undefined | null }) {
-  const [g, replace] = useState(() => (valid(initial) ? initial : create())),
-    [ja, language] = useState(() => localStorage.language === 'ja')
+function Root({ initial }: { initial?: Game }) {
+  const [session, setSession] = useState<{
+    screen: 'title' | 'new' | 'play'
+    game?: Game
+    save?: boolean
+  }>({ screen: 'title', game: initial })
+  const [ja, language] = useState(() => localStorage.language === 'ja')
+  useEffect(() => {
+    document.documentElement.lang = ja ? 'ja' : 'en'
+  }, [ja])
+  function changeLang() {
+    localStorage.language = ja ? 'en' : 'ja'
+    language(!ja)
+  }
+  function navigate(next: typeof session) {
+    window.scrollTo(0, 0)
+    setSession(next)
+  }
+  if (session.screen === 'play' && session.game)
+    return (
+      <App
+        initial={session.game}
+        saveOnStart={!!session.save}
+        ja={ja}
+        changeLang={changeLang}
+        newCareer={(game) => navigate({ screen: 'new', game })}
+      />
+    )
+  return (
+    <Landing
+      saved={session.game}
+      newCareer={session.screen === 'new'}
+      ja={ja}
+      changeLang={changeLang}
+      play={(game, save) => navigate({ screen: 'play', game, save })}
+    />
+  )
+}
+function App({
+  initial,
+  saveOnStart,
+  ja,
+  changeLang,
+  newCareer,
+}: {
+  initial: Game
+  saveOnStart: boolean
+  ja: boolean
+  changeLang: () => void
+  newCareer: (g: Game) => void
+}) {
+  const [g, replace] = useState(initial)
   const t = (a: string, b: string) => (ja ? b : a)
   const [page, pageTo] = useState<Page>('office'),
     [filter, select] = useState(''),
@@ -321,7 +252,7 @@ function App({ initial }: { initial: Game | undefined | null }) {
   }
   // Save a new world before the first action, so a reload keeps the same class.
   useEffect(() => {
-    if (initial === undefined) persist(g)
+    if (saveOnStart) persist(initial)
   }, [])
   function save(s?: Pair) {
     refresh((x) => x + 1)
@@ -334,6 +265,7 @@ function App({ initial }: { initial: Game | undefined | null }) {
     persist(g)
   }
   function open(v: View, p?: Player) {
+    if (v === 'new') return newCareer(g)
     modal((a) => [...a, { v, p }])
     toggle(false)
     options(false)
@@ -413,9 +345,18 @@ function App({ initial }: { initial: Game | undefined | null }) {
     return () => document.removeEventListener('keydown', key)
   })
   useEffect(() => {
-    document.documentElement.lang = ja ? 'ja' : 'en'
     document.body.style.overflow = view || g.queue.length ? 'hidden' : ''
-  }, [view, g.queue.length, ja])
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [view, g.queue.length])
+  useEffect(
+    () => () => {
+      worker.current?.terminate()
+      clearTimeout(timer.current)
+    },
+    [],
+  )
   const s = S[g.me],
     team = you(g),
     unread = g.mail.filter((e) => !e.read).length,
@@ -449,10 +390,6 @@ function App({ initial }: { initial: Game | undefined | null }) {
         return <Board key={page + filter} page={page} filter={filter} />
     }
   }
-  const changeLang = () => {
-    localStorage.language = ja ? 'en' : 'ja'
-    language(!ja)
-  }
   const period = rules.contact(g.week)
   return (
     <C.Provider value={{ t, g, ja, go, open, profile, story, save, close }}>
@@ -484,7 +421,7 @@ function App({ initial }: { initial: Game | undefined | null }) {
           </nav>
           <div className="sidefoot">
             <button onClick={() => go('career')}>
-              <Face n={g.bg + 8} adult size={36} />
+              <Coach game={g} size={36} />
               <span>
                 <b>{g.name}</b>
                 <small>{roles[g.level]}</small>
@@ -591,9 +528,7 @@ function App({ initial }: { initial: Game | undefined | null }) {
             <div key={page}>{content()}</div>
           </div>
         </main>
-        {v === 'new' ? (
-          <NewGame start={start} />
-        ) : v === 'save' ? (
+        {v === 'save' ? (
           <Saves start={start} />
         ) : v === 'settings' ? (
           <Shell title={t('Settings', '設定')}>
@@ -716,4 +651,6 @@ function App({ initial }: { initial: Game | undefined | null }) {
 document.addEventListener('pointerdown', soundtrack, { once: true })
 get<Game>('auto')
   .catch(() => null)
-  .then((g) => createRoot(document.getElementById('root')!).render(<App initial={g} />))
+  .then((g) =>
+    createRoot(document.getElementById('root')!).render(<Root initial={valid(g) ? g : undefined} />),
+  )

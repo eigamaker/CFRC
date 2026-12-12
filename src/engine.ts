@@ -113,7 +113,17 @@ export type Match = {
   stage: string
   drives?: Drive[]
 }
+export type CoachStyle = {
+  hair:number
+  skin:number
+  dye:number
+  glasses:boolean
+  beard:boolean
+  headset:boolean
+}
+
 export interface Game {
+  avatar?: CoachStyle
   version: number
   seed: number
   year: number
