@@ -301,9 +301,7 @@ function Reply({ e }: { e: Story }) {
 }
 function App({ initial }: { initial: Game }) {
   const [g, replace] = useState(initial),
-    [ja, language] = useState(
-      localStorage.language ? localStorage.language === 'ja' : navigator.language.startsWith('ja'),
-    )
+    [ja, language] = useState(() => localStorage.language === 'ja')
   const t = (a: string, b: string) => (ja ? b : a)
   const [page, pageTo] = useState<Page>('office'),
     [filter, select] = useState(''),

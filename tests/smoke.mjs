@@ -3,7 +3,8 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/chromium',
   args: ['--no-sandbox'],
 })
-const page = await browser.newPage({ viewport: { width: 1440, height: 960 } })
+// English is the default even when the browser prefers Japanese.
+const page = await browser.newPage({ locale: 'ja-JP', viewport: { width: 1440, height: 960 } })
 const errors = []
 page.on('pageerror', (e) => {
   errors.push(e)
@@ -22,6 +23,7 @@ const snap = async (s) => {
   await page.screenshot({ path: '/tmp/' + s + '.png' })
 }
 const close = () => page.keyboard.press('Escape')
+assert.equal(await page.locator('html').getAttribute('lang'), 'en')
 await click('View profile')
 await snap('bio')
 await click('Scout 2h')
@@ -100,9 +102,18 @@ assert.notEqual(await page.locator('.school b').innerText(), 'Oregon')
 await click('Settings')
 await click('Language')
 await close()
+await page.reload({ waitUntil: 'networkidle' })
+assert.equal(await page.locator('html').getAttribute('lang'), 'ja')
+await page.getByRole('button', { name: '翌週へ' }).waitFor()
 await page.setViewportSize({ width: 1366, height: 768 })
 await snap('jp')
 await page.setViewportSize({ width: 390, height: 844 })
 await snap('small')
+await page.setViewportSize({ width: 1440, height: 960 })
+await click('設定')
+await click('Language')
+await page.reload({ waitUntil: 'networkidle' })
+assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+await page.getByRole('button', { name: 'Advance Week' }).waitFor()
 await browser.close()
 assert.equal(errors.length, 0)
