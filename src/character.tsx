@@ -53,7 +53,7 @@ export function appearance(face: number, id: number, adult = false) {
   }
 }
 export type Look = ReturnType<typeof appearance>
-export type Expression = 'portrait' | 'waiting' | 'speaking' | 'grin' | 'sad'
+export type Expression = 'portrait' | 'waiting' | 'speaking' | 'grin' | 'sad' | 'angry'
 
 const haircuts = [
   'M32 76L23 49L10 57L14 36L32 29L24 24L41 13L55 19L50 5L68 9L77 22L85 4L102 3L93 17L118 9L136 17L125 23L148 27L155 43L140 37L125 49L142 54L138 70L124 61L120 83L111 58L84 47L45 56L41 81Z',
@@ -127,7 +127,7 @@ export function Head({
   const sad = mood === 'sad',
     grin = mood === 'grin' || (mood === 'portrait' && l.grin)
   const jaw = 42 - l.wide * 4
-  const brow = sad ? -12 : l.mother ? 0 : grin ? 8 : 13
+  const brow = mood === 'angry' ? 24 : sad ? -12 : l.mother ? 0 : grin ? 8 : 13
   return (
     <g stroke={ink} strokeWidth="3.4" strokeLinejoin="round" strokeLinecap="round" fill={skin}>
       {l.mother && <path fill={l.dye[0]} d="M27 55Q14 127 31 145L77 137L123 144Q150 136 130 49Z" />}
@@ -190,6 +190,11 @@ export function Head({
             strokeWidth="2.5"
           />
           <path d="M69 119L96 116L90 122L78 124Z" fill={ink} stroke="none" />
+        </g>
+      ) : mood === 'angry' ? (
+        <g>
+          <path d="M60 120Q64 106 79 107Q95 105 100 120Q80 129 60 120Z" fill="#821f36" />
+          <path d="M65 114Q81 103 96 114Z" strokeWidth="1.4" fill="white" />
         </g>
       ) : mood === 'speaking' ? (
         <path d="M66 113Q80 109 95 113Q82 127 66 113Z" fill="#942f43" />

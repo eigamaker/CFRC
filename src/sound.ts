@@ -84,3 +84,9 @@ export function soundtrack() {
   phrase()
   music = window.setInterval(phrase, 7680)
 }
+
+export function tension(cue: 'pick' | 'protest' | 'return' | 'last') {
+  if (cue === 'pick') notes('sound', [392, 494, 587], 0, 0.09, 0.55, 0.12)
+  else if (cue === 'last') notes('sound', [92, 110, 0, 92, 110, 0, 123, 147], 0, 0.28, 0.2, 0.18)
+  else notes('sound', [196, 139, 98, 65], 0, 0.06, 0.45, 0.22)
+}

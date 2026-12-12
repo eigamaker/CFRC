@@ -1,4 +1,4 @@
-import { outreach, type situations } from './stories'
+import { outreach, situations } from './stories'
 import { schools as S, positions as P, states, need, rules } from './schools'
 export function rnd(...seeds: number[]) {
   let h = 2166136261
@@ -40,6 +40,7 @@ export interface Player {
   family: number
   ask: number
   due: number
+  postponedAt?: number
   rivals: number[]
   interest: number
   trend: number
@@ -95,7 +96,11 @@ export type Story = {
   read?: boolean
   win?: number
   finalists?: number[]
-  actor?: Pick<Player,'id'|'name'|'face'|'state'|'pos'|'stars'>
+  twist?:
+    | { kind: 'switch' | 'hesitate'; first: number }
+    | { kind: 'interrupted'; first: number; concern: number }
+  rescheduled?: boolean
+  actor?: Pick<Player, 'id' | 'name' | 'face' | 'state' | 'pos' | 'stars'>
   program?: number
 }
 export type Match = {
@@ -332,10 +337,10 @@ export function report(
   list.unshift(e)
   list.length = Math.min(list.length, 120)
   if (scene !== undefined) {
-    e.program=g.me
-    if(p){
-      const {id,name,face,state,pos,stars}=p
-      e.actor={id,name,face,state,pos,stars}
+    e.program = g.me
+    if (p) {
+      const { id, name, face, state, pos, stars } = p
+      e.actor = { id, name, face, state, pos, stars }
     }
     g.history.unshift(e)
     g.queue.push(e)
@@ -659,7 +664,7 @@ export function bids(g: Game, p: Player) {
         amount >= 0 &&
         amount + (mine ? p.bonus || 0 : 0) <= t.nil - t.used - t.cost &&
         t.count + t.players.filter((q) => q.year < 4).length < rules.limit
-      return { i, score, amount, pull, available }
+      return { i, score, amount, pull, available, familyFit: values[p.family] }
     })
     .sort((a, b) => b.score - a.score)
 }
@@ -709,7 +714,7 @@ function commit(g: Game, p: Player) {
     .map((b) => ({ ...b, decision: b.score + 12 * rnd(g.seed, p.id, b.i, time(g)) }))
     .sort((a, b) => b.decision - a.decision)[0]
   if (!best) {
-    if (g.board.includes(p.id))
+    if (g.board.includes(p.id) || p.postponedAt)
       report(
         g,
         'decision',
@@ -724,6 +729,59 @@ function commit(g: Game, p: Player) {
   }
   const mine = best.i === g.me,
     t = g.teams[best.i]
+  const watched = g.board.includes(p.id)
+  const rescheduled = p.postponedAt === g.week - 1 && !p.portal
+  const show =
+    mine || rescheduled || (watched && (g.starred.includes(p.id) || g.board.indexOf(p.id) < 4))
+  const finalists: number[] = []
+  if (watched || mine || rescheduled) {
+    for (const bid of list.slice(0, 3)) finalists.push(bid.i)
+    if (!finalists.includes(best.i)) finalists[2] = best.i
+    // The table layout shouldn't give away the highest bid.
+    finalists.sort((a, b) => rnd(p.id, a, g.seed) - rnd(p.id, b, g.seed))
+  }
+  const contested = show && finalists.length > 1 && finalists.includes(g.me)
+  const disagreement =
+    contested && list.some((b) => finalists.includes(b.i) && b.familyFit > best.familyFit + 12)
+  const missed = p.met > 0 && p.met !== p.family + 1
+  if (
+    contested &&
+    !p.portal &&
+    !p.postponedAt &&
+    g.week + 1 < rules.signing &&
+    rules.contact(g.week) !== 'Dead' &&
+    p.met !== p.family + 1 &&
+    (disagreement || (mine && missed)) &&
+    rnd(g.seed, p.id, g.year, 811) < (missed ? 0.52 : 0.3)
+  ) {
+    // Nothing is reserved. Next week's decision must use live offers and capacity.
+    p.postponedAt = g.week
+    p.due = g.week + 1
+    const title: Pair = [p.name + ' · Decision postponed', p.name + ' · 発表延期']
+    const event = report(
+      g,
+      'decision',
+      title,
+      [
+        'Mom stopped the ceremony. Reply in your inbox before the new decision in W' + p.due + '.',
+        '母親の反対で会見は中止。第' + p.due + '週の再発表までに受信箱から返信しよう。',
+      ],
+      p,
+      2,
+    )
+    event.finalists = finalists
+    event.twist = { kind: 'interrupted', first: best.i, concern: p.family }
+    memo(g, p, ...title)
+    const follow = situations.reconsider
+    report(
+      g,
+      'player',
+      [p.name + ' · ' + follow.title[0], p.name + ' · ' + follow.title[1]],
+      follow.message,
+      p,
+    ).topic = 'reconsider'
+    return
+  }
   p.chosen = best.i
   p.nil = best.amount
   t.count++
@@ -734,7 +792,7 @@ function commit(g: Game, p: Player) {
     p.term = 1
     p.bonus = 0
   }
-  if (g.board.includes(p.id) || mine) {
+  if (watched || mine || rescheduled) {
     const friend =
       mine && t.count > 1 && g.pool.find((q) => q !== p && q.chosen === best.i && q.state === p.state)
     const scene =
@@ -754,7 +812,6 @@ function commit(g: Game, p: Player) {
                     ? 4
                     : [0, 1, 6, 8][p.id % 4]
     const title = p.name + ' → ' + S[best.i].name
-    const show = mine || g.starred.includes(p.id) || g.board.indexOf(p.id) < 4
     const e = report(
       g,
       'decision',
@@ -769,8 +826,15 @@ function commit(g: Game, p: Player) {
       show ? scene : undefined,
     )
     e.win = best.i
-    e.finalists = list.slice(0, 3).map((b) => b.i)
-    if (!e.finalists.includes(best.i)) e.finalists[2] = best.i
+    e.finalists = finalists
+    const suspense = rnd(g.seed, p.id, g.year, 812)
+    if (rescheduled) {
+      e.rescheduled = true
+      e.scene = 8
+    } else if (contested && scene !== 6 && suspense < 0.42) {
+      const first = mine ? list.find((b) => b.i !== g.me)!.i : g.me
+      e.twist = { kind: suspense < 0.24 ? 'switch' : 'hesitate', first }
+    }
     memo(g, p, title, title)
   }
   if (p.stars === 5 || mine)
@@ -1043,6 +1107,7 @@ function openPortal(g: Game) {
       p.old = i
       p.school = -1
       p.portal = true
+      delete p.postponedAt
       p.chosen = -1
       p.scout = 100
       p.offer = -1

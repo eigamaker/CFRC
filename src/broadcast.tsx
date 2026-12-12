@@ -1,14 +1,12 @@
 import { ChevronRight, Trophy, RotateCcw } from 'lucide-react'
 import { memo, useEffect, useState } from 'react'
 import { appearance, Head, ink, Jersey, type Expression, type Look } from './character'
-import { lines } from './ceremony'
+import { broadcastFrame, lines, objections, liftStart, onHead } from './ceremony'
 import { locate, momentNames, rnd, type Story } from './engine'
 import { schools, positions } from './schools'
-import { reveal } from './sound'
+import { reveal, tension } from './sound'
 import { colors, Shell, starText, useGame } from './ui'
 
-const resultAt = 10.8
-const end = 12.4
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 function ease(value: number) {
   const x = clamp(value)
@@ -23,7 +21,7 @@ function mix(a: Point, b: Point, t: number) {
 }
 const translate = ({ x, y }: Point) => `translate(${x} ${y})`
 
-function useClock(instant: boolean) {
+function useClock(instant: boolean, end: number) {
   const [seconds, set] = useState(instant ? end : 0)
   const [take, restart] = useState(0)
   const done = seconds >= end
@@ -42,7 +40,7 @@ function useClock(instant: boolean) {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [take, done])
+  }, [take, done, end])
   return {
     seconds,
     skip: () => set(end),
@@ -163,6 +161,42 @@ const Crowd = memo(function Crowd({
   )
 })
 
+function Interruption({ id, elapsed }: { id: number; elapsed: number }) {
+  const look = appearance(id % 8, id % 8, true)
+  const rush = ease(elapsed / 0.43)
+  const slam = ease((elapsed - 0.31) / 0.16) - ease((elapsed - 0.47) / 0.27)
+  const point = ease((elapsed - 0.24) / 0.28)
+  return (
+    <g transform={translate({ x: -210 + 345 * rush + 14 * slam, y: 41 + 6 * slam })}>
+      <g transform="rotate(7 80 170) scale(1.12)">
+        <Jersey look={look} team="#9e2341" accent="#ffbf60" />
+        <Head look={look} mood="angry" gaze={3} />
+        <g
+          stroke={ink}
+          strokeWidth="4"
+          strokeLinejoin="round"
+          fill={look.skin[0]}
+          transform={'rotate(' + (50 - 62 * point) + ' 155 178)'}
+        >
+          <path d="M135 178L161 180L170 138H193L191 188Q189 208 172 208H136Z" />
+          <path d="M132 147Q164 145 164 174V211L124 214Z" fill="#9e2341" />
+          <path d="M131 192H163V202H131Z" fill="#ffbf60" strokeWidth="2" />
+          <path d="M170 142L153 123Q148 112 155 112L165 121V80Q171 70 177 80L179 106H191Q202 106 200 118L194 142Z" />
+          <path
+            d="M179 106V121Q179 127 186 123V108M187 123Q192 128 193 121V110"
+            fill="none"
+            strokeWidth="2"
+          />
+          <path d="M166 144H196V151H166Z" fill="#ffce57" />
+        </g>
+      </g>
+      <g opacity={point} stroke="#ff3d2d" strokeWidth="6" strokeLinecap="round" fill="none">
+        <path d="M14 27Q27 28 27 14M37 14Q36 27 50 27M14 37Q27 36 27 50M37 50Q37 37 50 37" />
+      </g>
+    </g>
+  )
+}
+
 const seatX = (i: number, count: number) => 400 + (i - (count - 1) / 2) * 174
 const tableY = 293
 const crown = { x: 400, y: 100 }
@@ -176,55 +210,70 @@ function capMotion(start: Point, side: number, t: number) {
   p.y -= Math.sin(land * Math.PI) * 9
   return p
 }
-function Stage({ e, actor, t }: { e: Story; actor: Actor; t: number }) {
+function Stage({
+  e,
+  actor,
+  frame,
+}: {
+  e: Story
+  actor: Actor
+  frame: ReturnType<typeof broadcastFrame>
+}) {
+  const { t, target, phase, entrance } = frame
+  const interrupted = e.twist?.kind === 'interrupted'
+  const teasing = phase === 'return' && e.twist?.kind === 'switch'
   const scene = e.scene ?? 0
   const finalists = e.finalists ?? []
-  const winner = finalists.indexOf(e.win ?? -1)
+  const winner = finalists.indexOf(target ?? -1)
   const ceremony = winner >= 0 && scene !== 6
   const look = appearance(actor.face, actor.id)
   const chosen = { x: seatX(winner, finalists.length), y: tableY }
   const side = chosen.x < 400 ? -1 : 1
   const cap = capMotion(chosen, side, t)
-  const show = t >= resultAt
+  const show = phase === 'final' || (phase === 'pick' && t >= onHead)
   const phone = scene === 6 || scene === 11
   const draft = scene === 12
-  const feint = scene === 1 && finalists.length > 1
-  const fake = winner === 0 ? finalists.length - 1 : 0
-  const fakeSide = seatX(fake, finalists.length) < 400 ? -1 : 1
-  const hesitate = ease((t - 5.5) / 0.8) - ease((t - 7) / 0.7)
-  const reach = ease((t - 7.65) / 1.15) - ease((t - 11.3) / 0.9)
-  const grip = { x: cap.x + side * 51, y: cap.y - 6 }
+  const reach = ease((t - liftStart) / 1.15) - ease((t - 11.3) / 0.9)
+  const grip = { x: cap.x + side * 62, y: cap.y - 8 }
   const hands = [-1, 1].map((s) => {
     let hand = atRest(s)
     if (phone && s === 1) return mix(hand, { x: 487, y: 167 }, ease(t / 0.92))
     if (draft) return mix(hand, { x: 400 + s * 114, y: 213 }, ease((t - 9.5) / 1.4))
-    if (feint && s === fakeSide) hand = mix(hand, { x: seatX(fake, finalists.length), y: 218 }, hesitate)
     if (ceremony && s === side) {
       hand = mix(hand, grip, reach)
-      hand.y -= Math.sin(reach * Math.PI) * (show ? 16 : 62)
-      if (show) hand.x += side * Math.sin(reach * Math.PI) * 82
+      hand.y -= Math.sin(reach * Math.PI) * (t > onHead ? 16 : 62)
+      if (t > onHead) hand.x += side * Math.sin(reach * Math.PI) * 82
     }
     return hand
   })
-  const glance = feint ? fakeSide * hesitate : Math.sin(t * 1.65)
+  const palms = hands.map((hand, i) => <Hand key={i} point={hand} side={i ? 1 : -1} look={look} />)
+  const glance = Math.sin(t * 1.65)
   const gaze =
-    show || phone || draft
-      ? 0
-      : between(glance, Math.sign(chosen.x - 400), ease((t - 7.3) / 0.6)) * (1 - ease((t - 9) / 0.9))
+    entrance > 0
+      ? -1
+      : show || phone || draft
+        ? 0
+        : between(glance, Math.sign(chosen.x - 400), ease((t - 7.3) / 0.6)) * (1 - ease((t - 9) / 0.9))
   const speaking = t > 1.5 && t < 7.7 && Math.sin(16 * t) > 0.04
-  const expression: Expression = show
-    ? scene === 11
+  const expression: Expression =
+    entrance > 0
       ? 'sad'
-      : 'grin'
-    : speaking
-      ? 'speaking'
-      : 'waiting'
-  const headTilt = show ? 0 : 4 * gaze
+      : teasing || show
+        ? scene === 11
+          ? 'sad'
+          : 'grin'
+        : speaking
+          ? 'speaking'
+          : 'waiting'
+  const headTilt = show || t >= onHead ? 0 : 4 * gaze
   const blink = [1.2, 3.8, 6.2, 9.7, 11.45].some((n) => t >= n && t < n + 0.13)
-  const nod = show ? 0 : Math.sin(t * 4) * 1.6 + ease((t - 7.8) / 0.6) * 5 - ease((t - 9.5) / 0.5) * 5
+  const nod =
+    show || t >= onHead
+      ? 0
+      : Math.sin(t * 4) * 1.6 + ease((t - 7.8) / 0.6) * 5 - ease((t - 9.5) / 0.5) * 5
   return (
     <svg aria-hidden="true" className="stage" viewBox="0 0 800 350">
-      {(scene === 2 || scene === 8 || scene === 3) && (
+      {!interrupted && (scene === 2 || scene === 8 || scene === 3) && (
         <Crowd id={actor.id} conflict={scene === 2} won={show} />
       )}
       <g transform="translate(300 23) scale(1.25)">
@@ -236,8 +285,11 @@ function Stage({ e, actor, t }: { e: Story; actor: Actor; t: number }) {
       {hands.map((hand, i) => (
         <Arm key={i} look={look} side={i ? 1 : -1} hand={hand} />
       ))}
+      {entrance > 0 && <Interruption id={actor.id} elapsed={entrance} />}
       <path d="M0 269H800V350H0Z" fill="#162438" stroke={ink} strokeWidth="6" />
       <path d="M0 272H800V299H0Z" fill="#47536b" />
+      {/* Palms always pass behind every crown and brim, including on the return trip. */}
+      {ceremony && palms}
       {ceremony &&
         finalists.map((school, i) => {
           const x = seatX(i, finalists.length)
@@ -270,7 +322,7 @@ function Stage({ e, actor, t }: { e: Story; actor: Actor; t: number }) {
       )}
       {ceremony && t >= 9 && (
         <g transform={translate(cap)}>
-          <Cap school={e.win!} />
+          <Cap school={finalists[winner]} />
         </g>
       )}
       {draft && (
@@ -305,9 +357,7 @@ function Stage({ e, actor, t }: { e: Story; actor: Actor; t: number }) {
           </text>
         </g>
       )}
-      {hands.map((hand, i) => (
-        <Hand key={i} point={hand} side={i ? 1 : -1} look={look} />
-      ))}
+      {!ceremony && palms}
       <rect y="302" width="800" height="48" fill="#162438" />
       <path d="M0 302H800" stroke="#febc44" strokeWidth="3" />
       {ceremony &&
@@ -376,13 +426,16 @@ const Confetti = memo(function Confetti() {
 
 type Actor = NonNullable<Story['actor']>
 export function EventView({ e }: { e: Story }) {
-  const { g, t, close, ja } = useGame()
+  const { g, t, close, ja, story } = useGame()
   const actor = e.actor ?? (e.pid ? locate(g, e.pid) : undefined)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const { seconds, again, skip } = useClock(reduced || !!localStorage.quick)
+  const { seconds, again, skip } = useClock(reduced || !!localStorage.quick, broadcastFrame(e, 0).end)
+  const frame = broadcastFrame(e, seconds)
+  const { phase, target } = frame
   const i = e.scene ?? 0
-  const show = seconds >= resultAt
-  const school = e.win !== undefined ? schools[e.win] : undefined
+  const show = phase === 'final'
+  const interruption = e.twist?.kind === 'interrupted' ? e.twist : undefined
+  const school = target === undefined ? undefined : schools[target]
   const title =
     i === 12
       ? 'Draft Night'
@@ -393,25 +446,73 @@ export function EventView({ e }: { e: Story }) {
           : 'Decision Day'
   const success = i === 12 || i === 13 || e.win === (e.program ?? g.me)
   useEffect(() => {
-    if (show) reveal(success)
-  }, [show, success])
+    if (phase === 'final') {
+      if (!interruption) reveal(success)
+    } else if (phase !== 'opening') tension(phase)
+  }, [phase, success, interruption])
   const part = seconds < 1.5 ? 0 : seconds < 5 ? 1 : 2
   const headline = actor?.name ?? title
-  const quote = part ? t(...lines[i][part - 1]) : (momentNames[i]?.[ja ? 1 : 0] ?? title)
-  const decision = i < 11 && school
-  const subtitle = show ? (decision ? school.name : e.title[ja ? 1 : 0]) : quote
+  const decision = i < 11 && school && !interruption
+  const cut = phase === 'protest' || phase === 'return'
+  const delayed = show && interruption
+  const follow =
+    delayed &&
+    g.year === e.year &&
+    g.week === e.week &&
+    g.mail.find((m) => m.topic === 'reconsider' && m.pid === e.pid && m.reply === undefined)
+  const leftCallout =
+    phase === 'return' &&
+    e.finalists &&
+    target !== undefined &&
+    seatX(e.finalists.indexOf(target), e.finalists.length) >= 400
+  const opening = [4, 5, 7].includes(i) ? 0 : i
+  const intro = e.rescheduled
+    ? [
+        t('One week later', 'あの会見から1週間'),
+        t('We talked it out as a family.', '家族全員で、もう一度話し合いました。'),
+        t('This time, Mom’s with me. I’m going to…', '今度は母も応援してくれています。僕が行くのは…'),
+      ][part]
+    : part
+      ? t(...lines[i][part - 1])
+      : (momentNames[opening]?.[ja ? 1 : 0] ?? title)
+  let subtitle = intro
+  if (phase === 'pick') subtitle = school?.name + '…!?'
+  if (phase === 'return')
+    subtitle =
+      e.twist?.kind === 'hesitate'
+        ? t('No… I can’t do it.', '……やっぱり、こっちじゃない。')
+        : t('Got you! This one’s for my brother.', '引っかかった？ これは兄貴へのお土産。')
+  if (phase === 'protest' && interruption) subtitle = t(...objections[interruption.concern])
+  if (phase === 'last') subtitle = t('The school I’m committing to is…', '僕が本当に行くのは……')
+  if (show)
+    subtitle = delayed ? t('Decision postponed', '発表延期') : decision ? school.name : t(...e.title)
   return (
     <Shell title={'RC NETWORK   /   ' + title} wide cls="broadcast">
-      <div className={'studio' + (show ? ' announced' : '')}>
+      <div className={'studio ' + phase + (show ? ' announced' : '') + (delayed ? ' delayed' : '')}>
         <div className="venue">
           <div className="onAir">
             {i === 6 ? 'PRIVATE CALL' : title.toUpperCase()} · {e.year}
           </div>
           {actor ? (
-            <Stage e={e} actor={actor} t={seconds} />
+            <Stage e={e} actor={actor} frame={frame} />
           ) : (
             <div className="titleStage">
               <Trophy size={110} />
+            </div>
+          )}
+          {cut && (
+            <div className={leftCallout ? 'impact left' : 'impact'} aria-hidden="true">
+              <b>{phase === 'protest' ? t('STOP!', '待った！') : t('WAIT…', 'えっ！？')}</b>
+            </div>
+          )}
+          {delayed && (
+            <div className="postponed">
+              <b>{t('OFF AIR', '中継中断')}</b>
+              <span>
+                {t('BACK IN W', '再発表 第')}
+                {e.week + 1}
+                {ja && '週'}
+              </span>
             </div>
           )}
           {show && success && !reduced && <Confetti />}
@@ -425,20 +526,39 @@ export function EventView({ e }: { e: Story }) {
             )}
             <h1>{headline}</h1>
           </div>
-          <div className="quote" aria-live="polite" key={show ? 'end' : part}>
-            {show && decision && <small>{t('Committed to', '進学先')}</small>}
+          <div className="quote" aria-live="polite" key={phase === 'opening' ? part : phase}>
+            {phase === 'pick' && <small>{t('Is it…?', 'この帽子は…')}</small>}
+            {phase === 'protest' && <small>{t('Mom', '母親')}</small>}
+            {show && decision && (
+              <small>
+                {e.twist?.kind === 'switch' && success
+                  ? t('Comeback · Committed to', '逆転で内定')
+                  : t('Committed to', '進学先')}
+              </small>
+            )}
             <strong>{subtitle}</strong>
             {show && <p>{t(...e.body)}</p>}
           </div>
         </section>
         <div className="runway">
-          <i style={{ width: clamp(seconds / resultAt) * 100 + '%' }} />
+          <i style={{ width: clamp(frame.t / onHead) * 100 + '%' }} />
         </div>
         <div className="showControls">
           {show && !reduced && (
             <button className="replay" onClick={again}>
               <RotateCcw size={15} />
               {t('Replay', 'もう一度')}
+            </button>
+          )}
+          {follow && (
+            <button
+              className="replyMom"
+              onClick={() => {
+                close()
+                story(follow)
+              }}
+            >
+              {t('Reply to Mom', '母親に返信')}
             </button>
           )}
           <button className="btn gold" onClick={show ? close : skip}>

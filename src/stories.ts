@@ -1,6 +1,6 @@
 import type { Game, Player, Story, Pair } from './engine'
 import { clamp, memo, report, you } from './engine'
-type Topic = 'film' | 'visit' | 'family' | 'nil' | 'promise' | 'mentor'
+type Topic = 'reconsider' | 'film' | 'visit' | 'family' | 'nil' | 'promise' | 'mentor'
 type Choice = {
   label: Pair
   cost: number
@@ -18,6 +18,23 @@ const option = (
   scout = 0,
 ): Choice => ({ label, hours, cost, interest, trust, scout })
 export const situations: Record<Topic, { title: Pair; message: Pair; choices: Choice[] }> = {
+  reconsider: {
+    title: ['A message from Mom', '母親からの連絡'],
+    message: [
+      'I couldn’t let him announce until we talked this through. Can you make time for us before next week?',
+      '「あのまま発表させるわけにはいきませんでした。来週までに、もう一度お話しできますか？」',
+    ],
+    choices: [
+      option(
+        ['Meet with the family and the head coach', '親子とヘッドコーチで進路を話し合う'],
+        4,
+        2,
+        15,
+        1,
+      ),
+      option(['Call his mother and listen to her concerns', '母親に電話して不安を聞く'], 1, 0, 5, 4),
+    ],
+  },
   film: {
     title: ['A second opinion', 'もう一人の評価'],
     message: [

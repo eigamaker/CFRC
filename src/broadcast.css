@@ -230,3 +230,117 @@
     animation: none;
   }
 }
+.pick .quote strong {
+  color: var(--yellow);
+  font: italic 800 clamp(22px, 2.4vw, 37px)/1.08 var(--display);
+  text-transform: uppercase;
+}
+.protest .lowerThird,
+.delayed .lowerThird {
+  background: linear-gradient(100deg, #240f21, #821a2d);
+}
+.protest .quote small {
+  color: #ffc292;
+}
+.impact {
+  position: absolute;
+  inset: 0;
+}
+.impact b,
+.postponed {
+  position: absolute;
+  top: 19%;
+  right: 7%;
+  padding: 0.24em 0.52em;
+  color: #ffdc47;
+  font: italic 900 clamp(20px, 4vw, 54px)/1.12 var(--display);
+  text-shadow: 2px 2px #28091a;
+  background: #cf2536;
+  border: 0.09em solid #fff7cf;
+  box-shadow: 0.12em 0.13em #121022;
+  transform: rotate(-9deg) skewX(-6deg);
+}
+.impact:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    from 6deg at 45% 48%,
+    #ffc64f80 0deg 1deg,
+    transparent 1.2deg 6deg,
+    #14091890 7deg 9deg,
+    transparent 10deg 13deg
+  );
+  mask-image: radial-gradient(ellipse, transparent 38%, black 96%);
+}
+.postponed {
+  text-align: center;
+  font-size: clamp(16px, 3.3vw, 43px);
+  color: white;
+  border-color: #f8dfc3;
+  background: #aa1326;
+  top: 26%;
+}
+.postponed span {
+  display: block;
+  font-size: 0.55em;
+  letter-spacing: 0.04em;
+  color: #ffe46f;
+}
+.delayed .stage {
+  filter: grayscale(0.82);
+}
+.delayed .venue:after {
+  animation: none;
+  background: repeating-linear-gradient(#08132932 0 2px, transparent 2px 5px);
+}
+.delayed .onAir {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .impact b,
+  .postponed {
+    animation: stamp 0.29s ease-out both;
+  }
+  .protest .stage,
+  .return .stage {
+    animation: jolt 0.27s ease-out both;
+  }
+}
+@keyframes stamp {
+  from {
+    scale: 2.1;
+    opacity: 0;
+  }
+  65% {
+    scale: 0.89;
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes jolt {
+  20% {
+    translate: -1.3% 1%;
+  }
+  46% {
+    translate: 1% -1.5%;
+  }
+  75% {
+    translate: -0.6% 0.7%;
+  }
+}
+.impact.left b {
+  left: 7%;
+  right: auto;
+}
+.replyMom {
+  color: var(--yellow);
+  font-size: 14px;
+  font-weight: 700;
+}
+.delayed .showControls {
+  flex-wrap: wrap;
+  gap: 12px;
+}

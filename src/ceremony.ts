@@ -1,4 +1,4 @@
-import type { Pair } from './engine'
+import type { Pair, Story } from './engine'
 export const lines: Pair[][] = [
   [
     ['I’ve dreamed about this since I was six.', '6歳からずっと夢見てきました。'],
@@ -6,7 +6,7 @@ export const lines: Pair[][] = [
   ],
   [
     ['I think you all know where this is going.', 'もうみんな予想していると思います。'],
-    ['Wait. This one belongs to my brother. My pick is…', '待って、これは兄の帽子。僕が行くのは…'],
+    ['Here goes. My pick is…', 'それでは発表します。僕が行くのは…'],
   ],
   [
     ['Mom and I stayed up late talking last night.', '昨夜、母と遅くまで話しました。'],
@@ -21,11 +21,11 @@ export const lines: Pair[][] = [
   ],
   [
     ['Everyone who got me here is sitting in this gym.', '僕を支えてくれた人がみんなここにいます。'],
-    ['I want them in the stands every Saturday.', '毎週土曜、スタンドで見守ってほしい。'],
+    ['I know where I want to see them in the stands.', 'みんなに応援に来てほしい場所が決まりました。'],
   ],
   [
     ['I’ve seen the predictions too.', '記者の予想は僕も読みました。'],
-    ['I hope nobody put money on those…', 'でも、予想どおりにはいきませんよ。'],
+    ['Let’s see if they called it…', 'さて、予想は当たっているでしょうか……'],
   ],
   [
     ['Coach? Got a second?', 'コーチ、今、時間ありますか？'],
@@ -33,7 +33,10 @@ export const lines: Pair[][] = [
   ],
   [
     ['We’ve been teammates since we were kids.', '子供の頃からずっとチームメイトです。'],
-    ['We get to share a locker room again.', 'また同じロッカールームを使うことになります。'],
+    [
+      'He’s been texting me all morning. Here’s my answer.',
+      '朝から何度も連絡をくれた親友に、ここで返事をします。',
+    ],
   ],
   [
     ['Mom drove me to practice after working nights.', '母は夜勤明けに練習へ送ってくれました。'],
@@ -63,3 +66,52 @@ export const lines: Pair[][] = [
     ['One season. A moment they’ll never forget.', '忘れられないシーズンになった。'],
   ],
 ]
+
+// The arm and the cap share one local clock. Reversing the lift brings both
+// back to their starting point before switching to another seat.
+export const liftStart = 7.65
+export const onHead = 10.8
+const protestAt = onHead + 1.05
+const hold = 0.55
+const cues = {
+  switch: { peak: onHead, turn: protestAt, reset: 14.3 },
+  hesitate: { peak: 9.42, turn: 10, reset: 11.55 },
+}
+export const objections: Pair[] = [
+  ['And sit on their bench for four years?!', 'そこで4年間ベンチに座る気なの！？'],
+  ['What about the degree we talked about?!', '勉強のことはどうするの！？'],
+  ['Is that how you’ll make the pros?!', 'そこで本当にプロになれるの！？'],
+  ['That far from home?! Absolutely not!', '家からあんなに遠い学校、認めないわよ！'],
+  ['You haven’t even checked the NIL terms!', 'NILの契約条件、ちゃんと確認したの！？'],
+  ['I thought you wanted to win a title!', '優勝したいって言ってたじゃない！'],
+]
+export function broadcastFrame(e: Story, seconds: number) {
+  const twist = e.twist
+  let t = seconds,
+    target = e.win,
+    resultAt = onHead
+  let phase: 'opening' | 'pick' | 'protest' | 'return' | 'last' | 'final' = 'opening'
+  let entrance = 0
+  if (twist?.kind === 'interrupted') {
+    target = twist.first
+    resultAt = protestAt + 2.9
+    entrance = Math.max(0, seconds - protestAt)
+    if (seconds >= protestAt) phase = 'protest'
+    else if (seconds >= onHead) phase = 'pick'
+  } else if (twist) {
+    const { peak, turn, reset } = cues[twist.kind]
+    resultAt = reset + onHead - liftStart
+    if (seconds < reset) {
+      target = twist.first
+      const reverse = Math.max(0, seconds - turn - hold) / (reset - turn - hold)
+      t = Math.min(seconds, peak) - (peak - liftStart) * reverse
+      if (seconds >= turn) phase = 'return'
+      else if (seconds >= peak) phase = 'pick'
+    } else {
+      t = liftStart + (seconds - reset)
+      phase = 'last'
+    }
+  }
+  if (seconds >= resultAt) phase = 'final'
+  return { t, target, phase, entrance, end: resultAt + 1.6 }
+}

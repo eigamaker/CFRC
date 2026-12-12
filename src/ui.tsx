@@ -187,6 +187,12 @@ export function Shell({
 }
 export function Badge({ p }: { p: Player }) {
   const { g, t } = useGame()
+  if (p.postponedAt === g.week && p.chosen < 0)
+    return (
+      <span className="pill red">
+        {t('Postponed', '発表延期')} · W{p.due}
+      </span>
+    )
   return p.chosen >= 0 ? (
     <span className={'pill ' + (p.chosen === g.me ? 'green' : 'red')}>
       {p.chosen === g.me
