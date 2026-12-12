@@ -1,11 +1,11 @@
-import { reveal } from './sound'
-import { lines } from './ceremony'
+import { Face } from './character'
+export { Face }
 import { createContext, useContext, type ReactNode, useState, useEffect } from 'react'
-import { ArrowRight, ChevronRight, X, Star, Check, Pause, Play, RotateCcw } from 'lucide-react'
+import { ArrowRight, X, Star, Check, Pause, Play, RotateCcw } from 'lucide-react'
 import { geoPath } from 'd3-geo'
 import { feature } from 'topojson-client'
 import atlas from 'us-atlas/states-albers-10m.json'
-import { type Game, type Player, type Story, type Pair, rnd, locate, momentNames } from './engine'
+import { type Game, type Player, type Story, type Pair, rnd } from './engine'
 import { schools as S, positions as P, states } from './schools'
 export type Page =
   | 'office'
@@ -70,18 +70,6 @@ export function Stars({ n }: { n: number }) {
     </span>
   )
 }
-export function Face({ n, size = 40, adult = false }: { n: number; size?: number; adult?: boolean }) {
-  return (
-    <span
-      className={adult ? 'face adult' : n >= 16 ? 'face more' : 'face'}
-      style={{
-        width: size,
-        height: size,
-        backgroundPosition: ((n % 4) * 100) / 3 + '% ' + (Math.floor((n % 16) / 4) * 100) / 3 + '%',
-      }}
-    />
-  )
-}
 export function Person({ p, sub, small = false }: { p: Player; sub?: ReactNode; small?: boolean }) {
   const { profile } = useGame()
   return (
@@ -92,7 +80,7 @@ export function Person({ p, sub, small = false }: { p: Player; sub?: ReactNode; 
         profile(p.id)
       }}
     >
-      <Face n={p.face} size={small ? 34 : 42} />
+      <Face id={p.id} n={p.face} size={small ? 34 : 42} />
       <span>
         <b>{p.name}</b>
         <small>{sub ?? P[p.pos] + '  ·  ' + p.state}</small>
@@ -440,77 +428,5 @@ export function Field({ p, match = false }: { p?: Player; match?: boolean }) {
         ))}
       </div>
     </>
-  )
-}
-export function EventView({ e }: { e: Story }) {
-  const { g, t, close } = useGame()
-  const p = e.pid && locate(g, e.pid),
-    i = e.scene ?? 0
-  const [show, set] = useState(
-    !!localStorage.quick || matchMedia('(prefers-reduced-motion:reduce)').matches,
-  )
-  const [step, phase] = useState(0)
-  useEffect(() => {
-    const a = setTimeout(() => phase(1), 3000),
-      b = setTimeout(() => phase(2), 8000),
-      c = setTimeout(() => set(true), 15000)
-    return () => {
-      clearTimeout(a)
-      clearTimeout(b)
-      clearTimeout(c)
-    }
-  }, [])
-  useEffect(() => {
-    if (show) reveal(e.win === g.me || i === 12)
-  }, [show])
-
-  const title = i === 12 ? 'Draft Night' : i === 13 ? 'National Champions' : 'Decision Day'
-  const finalists = e.finalists || []
-  return (
-    <Shell title={'RC NETWORK   /   ' + title} wide cls="broadcast">
-      <div className={'event ' + (show ? 'show' : '')}>
-        <div className={'eventArt ' + (i === 12 ? 'tile art3' : i === 13 ? 'scene sc1' : 'scene sc2')} />
-        <div className="kicker">
-          ● {title} &nbsp; / &nbsp; {e.year}
-        </div>
-        {p && (
-          <div className="cast">
-            {i === 2 || i === 8 ? <Face n={p.id % 8} adult size={92} /> : null}
-            <Face n={p.face} size={134} />
-            {i === 2 || i === 8 ? <Face n={8 + (p.id % 8)} adult size={92} /> : null}
-          </div>
-        )}
-        <h1>{show ? t(...e.title) : p ? p.name : title}</h1>
-        <h3 key={step}>
-          {show
-            ? t(...e.body)
-            : step
-              ? t(...lines[i][step - 1])
-              : momentNames[i]?.[t('x', 'y') === 'x' ? 0 : 1] || title}
-        </h3>
-        <div className={'finalists sceneType' + i}>
-          {(i === 6 && !show ? [] : finalists).map((team, n) => (
-            <div
-              key={team}
-              className={show ? (team === e.win ? 'winner' : 'loser') : 'chance'}
-              style={{ animationDelay: n * 1.8 + 's' }}
-            >
-              <Mark i={team} big />
-              <b>{S[team].name}</b>
-            </div>
-          ))}
-        </div>
-        {show && p && (
-          <p className="recap">
-            {P[p.pos]} · {p.state} · {p.stars ? starText(p.stars) : t('Unrated', '評価なし')}{' '}
-            {p.rank ? ' / #' + p.rank : ''}{' '}
-            {i === 12 && p.yearSigned ? ' / Class of ' + p.yearSigned : ''}
-          </p>
-        )}
-        <button className="btn gold" onClick={() => (show ? close() : set(true))}>
-          {show ? t('Continue', '続ける') : t('Reveal now', '結果を見る')} <ChevronRight size={16} />
-        </button>
-      </div>
-    </Shell>
   )
 }

@@ -1,3 +1,4 @@
+import { EventView } from './broadcast'
 import { respond, situations } from './stories'
 import { ping, soundtrack, volume, type Channel } from './sound'
 import { createRoot } from 'react-dom/client'
@@ -49,7 +50,6 @@ import {
   C,
   type Page,
   type View,
-  EventView,
   Face,
   Shell,
   Mark,
@@ -66,6 +66,7 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
+import './broadcast.css'
 const nav: [Page, LucideIcon, string, string][] = [
   ['office', LayoutDashboard, 'The Office', 'オフィス'],
   ['inbox', Inbox, 'Inbox', '受信箱'],
@@ -278,7 +279,7 @@ function Reply({ e }: { e: Story }) {
   if (e.year !== g.year || e.week !== g.week) return <p>{t('Conversation expired', '返信期限切れ')}</p>
   return (
     <div className="replies">
-      <Face n={p.face} size={60} />
+      <Face id={p.id} n={p.face} size={60} />
       <h3>
         {t('Reply this week', '今週中に返信')} · {g.hours}h / ${g.expenses}K
       </h3>

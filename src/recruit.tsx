@@ -475,7 +475,7 @@ export function Profile({ p }: { p: Player }) {
   return (
     <Shell wide title={t('Player file', '選手ファイル') + '   /   ' + P[p.pos]}>
       <div className="bio">
-        <Face n={p.face} size={106} />
+        <Face id={p.id} n={p.face} size={106} />
         <div>
           <Stars n={p.stars} />
           <h1>{p.name}</h1>
@@ -717,7 +717,7 @@ export function Deal({ p, view }: { p: Player; view: View }) {
   return (
     <Shell title={t(actions[a][2], actions[a][3])}>
       <div className="bio">
-        <Face size={86} adult={family} n={family ? p.id % 8 : p.face} />
+        <Face id={family?p.id%8:p.id} size={86} adult={family} n={family ? p.id % 8 : p.face} />
         <div>
           <h2>{p.name}</h2>
           {offer ? (

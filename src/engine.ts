@@ -95,6 +95,8 @@ export type Story = {
   read?: boolean
   win?: number
   finalists?: number[]
+  actor?: Pick<Player,'id'|'name'|'face'|'state'|'pos'|'stars'>
+  program?: number
 }
 export type Match = {
   a: number
@@ -330,6 +332,11 @@ export function report(
   list.unshift(e)
   list.length = Math.min(list.length, 120)
   if (scene !== undefined) {
+    e.program=g.me
+    if(p){
+      const {id,name,face,state,pos,stars}=p
+      e.actor={id,name,face,state,pos,stars}
+    }
     g.history.unshift(e)
     g.queue.push(e)
   }
