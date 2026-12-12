@@ -46,19 +46,7 @@ import {
   margin,
   you,
 } from './engine'
-import {
-  C,
-  type Page,
-  type View,
-  Face,
-  Shell,
-  Mark,
-  date,
-  Field,
-  MapView,
-  useGame,
-  colors,
-} from './ui'
+import { C, type Page, type View, Face, Shell, Mark, date, Field, MapView, useGame, colors } from './ui'
 import { Album, Career, Calendar, Messages, Office, World, Games, Roster } from './program'
 import { Board, Films, Profile, Deal, ActButton } from './recruit'
 import '@fontsource-variable/inter/index.css'
@@ -98,7 +86,7 @@ function NewGame({ start }: { start: (g: Game) => void }) {
     [bg, choose] = useState(2),
     [home, state] = useState('OR'),
     [alma, school] = useState(0),
-    [seed, change] = useState(() => Math.floor(Math.random() * 100000))
+    [seed, change] = useState('')
   const schools = S.map((s, i) => (
     <option value={i} key={i}>
       {s.name} · {s.conf}
@@ -151,7 +139,12 @@ function NewGame({ start }: { start: (g: Game) => void }) {
             </label>
             <label>
               {t('World seed', 'シード')}
-              <input type="number" value={seed} onChange={(e) => change(+e.target.value)} />
+              <input
+                type="number"
+                placeholder={t('Random each career', '毎回ランダム')}
+                value={seed}
+                onChange={(e) => change(e.target.value)}
+              />
             </label>
           </div>
         </div>
@@ -172,7 +165,9 @@ function NewGame({ start }: { start: (g: Game) => void }) {
                   ),
                 )
               )
-                start(create(team, player.trim(), seed, bg, home, alma))
+                start(
+                  create(team, player.trim(), seed === '' ? undefined : Number(seed), bg, home, alma),
+                )
             }}
           >
             {t('Start career', '開始')}
@@ -299,8 +294,8 @@ function Reply({ e }: { e: Story }) {
     </div>
   )
 }
-function App({ initial }: { initial: Game }) {
-  const [g, replace] = useState(initial),
+function App({ initial }: { initial: Game | undefined | null }) {
+  const [g, replace] = useState(() => (valid(initial) ? initial : create())),
     [ja, language] = useState(() => localStorage.language === 'ja')
   const t = (a: string, b: string) => (ja ? b : a)
   const [page, pageTo] = useState<Page>('office'),
@@ -324,6 +319,10 @@ function App({ initial }: { initial: Game }) {
       .then(() => status('ok'))
       .catch(() => status('error'))
   }
+  // Save a new world before the first action, so a reload keeps the same class.
+  useEffect(() => {
+    if (initial === undefined) persist(g)
+  }, [])
   function save(s?: Pair) {
     refresh((x) => x + 1)
     if (s) {
@@ -716,7 +715,5 @@ function App({ initial }: { initial: Game }) {
 }
 document.addEventListener('pointerdown', soundtrack, { once: true })
 get<Game>('auto')
-  .catch(() => undefined)
-  .then((g) =>
-    createRoot(document.getElementById('root')!).render(<App initial={valid(g) ? g : create()} />),
-  )
+  .catch(() => null)
+  .then((g) => createRoot(document.getElementById('root')!).render(<App initial={g} />))

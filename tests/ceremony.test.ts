@@ -3,12 +3,25 @@ import { advance, act, create, you } from '../src/engine'
 import { respond } from '../src/stories'
 import { broadcastFrame, onHead } from '../src/ceremony'
 
-function recruit(seed: number, index: number) {
+// Isolate the two-school race from whichever recruits happen to be on the opening board.
+function recruit(seed: number, index: number, interest = 71) {
   const g = create(0, 'Alex', seed)
-  const p = g.pool[index]
+  const p = g.pool.find((p) => p.id === g.year * 10000 + index + 1)!
+  Object.assign(p, {
+    pos: 0,
+    stars: 4,
+    interest,
+    motive: 2,
+    family: 3,
+    met: 1,
+    due: 12,
+    ask: 100,
+    rivals: [1],
+  })
+  g.pool = [p, ...g.pool.filter((q) => q !== p)]
+  g.board = [p.id]
   act(g, p, 'offer', p.ask)
-  while (g.week < p.due - 1) advance(g)
-  g.queue = []
+  g.week = p.due - 1
   return { g, p }
 }
 
@@ -19,7 +32,7 @@ test.each([
 ] as const)(
   'a %i decision shows only eligible caps and replays without changing the result',
   (seed, index, kind, won) => {
-    const { g, p } = recruit(seed, index)
+    const { g, p } = recruit(seed, index, won ? 90 : 10)
     advance(g)
     const e = g.queue.find((e) => e.pid === p.id)!
     expect(e.twist?.kind).toBe(kind)
@@ -57,9 +70,9 @@ test('an interruption leaves the seat and NIL open, then uses fresh bids once', 
   expect(g.news.some((n) => n.pid === p.id && n.week === due)).toBe(false)
   g.queue = []
   const other = structuredClone(g)
-  other.pool[1].offer = -1
+  other.pool[0].offer = -1
   advance(other)
-  expect(other.pool[1].chosen).toBeGreaterThan(0)
+  expect(other.pool[0].chosen).toBeGreaterThan(0)
   expect(other.queue.find((e) => e.pid === p.id)?.rescheduled).toBe(true)
 
   const follow = g.mail.find((m) => m.pid === p.id && m.topic === 'reconsider')!
@@ -84,7 +97,7 @@ test('a successful family meeting, the last week or a single finalist prevents p
   const { g } = recruit(83, 1)
   for (const change of ['met', 'late', 'alone']) {
     const copy = structuredClone(g)
-    const p = copy.pool[1]
+    const p = copy.pool[0]
     if (change === 'met') p.met = p.family + 1
     if (change === 'late') {
       p.due = 43

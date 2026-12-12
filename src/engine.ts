@@ -194,17 +194,35 @@ const salary = (r: number, i: number) =>
       ? 8500 + Math.pow(Math.max(0, (r - 66) / 32), 1.65) * 41500
       : 1000 + Math.pow(Math.max(0, (r - 40) / 36), 1.8) * 9000,
   )
-function base(id: number, pos: number, school: number, year: number, talent: number): Player {
+// Shuffle a copy so creating one career never changes another career's inputs.
+function shuffled<T>(items: T[], ...seed: number[]) {
+  const result = items.slice()
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd(...seed, i) * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
+function base(
+  seed: number,
+  id: number,
+  pos: number,
+  school: number,
+  year: number,
+  talent: number,
+): Player {
+  const trait = (n: number) => rnd(seed, id, 100 + n)
   return {
     id,
-    name: person(id),
-    face: id % 32,
-    state: pick(states, rnd(id, 3)),
+    name: pick(first, trait(1)) + ' ' + pick(last, trait(2)),
+    face: Math.floor(trait(7) * 32),
+    state: pick(states, trait(3)),
     pos,
     rank: 0,
     stars: 0,
     talent,
-    growth: Math.floor(rnd(id, 4) * 10) - 1,
+    growth: Math.floor(trait(4) * 10) - 1,
     school,
     year,
     nil: 0,
@@ -212,8 +230,8 @@ function base(id: number, pos: number, school: number, year: number, talent: num
     starts: 0,
     stats: 0,
     injury: 0,
-    motive: Math.floor(rnd(id, 5) * 6),
-    family: Math.floor(rnd(id, 6) * 6),
+    motive: Math.floor(trait(5) * 6),
+    family: Math.floor(trait(6) * 6),
     ask: 0,
     due: 0,
     rivals: [],
@@ -228,61 +246,69 @@ function base(id: number, pos: number, school: number, year: number, talent: num
     pledge: 0,
   }
 }
-const showcase = [
-  'Jaylen Brooks',
-  'Malik Washington',
-  'Cole Bennett',
-  'Devin Carter',
-  'Isaiah Hayes',
-  'Ethan Walker',
-  'Marcus Reed',
-  'Andre Mills',
-]
+function openingBoard(g: Game) {
+  // Pick real recruits from the class, with a range of positions and plausible targets.
+  const team = you(g)
+  const needs = P.map((_, pos) => fit(team, pos))
+  const level = clamp(Math.round(team.rating / 20), 2, 5)
+  const leaders = new Map<number, { player: Player; score: number }>()
+  for (const player of g.pool) {
+    const { pos, stars, interest, id } = player
+    // Gumbel sampling gives long shots a chance without always picking the most interested players.
+    const weight = interest + needs[pos] * 0.45 + stars * 15 - Math.max(0, stars - level) * 24
+    const score = weight - 10 * Math.log(-Math.log(rnd(g.seed, id, 51)))
+    if (score > (leaders.get(pos)?.score ?? -Infinity)) leaders.set(pos, { player, score })
+  }
+  const targets = [...leaders.values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8)
+    .map((x) => x.player)
+  // Keep the spotlight and the film story tied to their original players even if the board is edited.
+  const selected = new Set(targets)
+  g.pool = [...targets, ...g.pool.filter((p) => !selected.has(p))]
+  g.board = targets.map((p) => p.id)
+  for (const p of targets.slice(0, 6)) p.scout = 30 + Math.floor(rnd(g.seed, p.id, 52) * 49)
+  g.demand = targets[2].id
+  const submissions = g.pool.filter((p) => !selected.has(p) && !p.dad && p.stars <= 3)
+  const films = shuffled(submissions, g.seed, g.year, 53).slice(0, 3)
+  g.films = [targets[6], ...films].map((p) => p.id)
+}
+
 function generate(g: Game) {
   const local = S[g.me].state
   const pipelines = S.map((s, i) => ({ i, s })).filter((x) => x.i !== g.me)
   const top = pipelines.filter((x) => x.i < 68)
-  const start = g.year === 2026
+  // National rank is a permutation, independent of the player's permanent ID.
+  const ranks = shuffled(
+    Array.from({ length: 5000 }, (_, i) => i + 1),
+    g.seed,
+    g.year,
+    31,
+  )
   const alumni = g.archive.filter((p) => p.yearSigned === g.year - 21 && p.draft)
-  g.pool = Array.from({ length: 5000 }, (_, i) => {
+  g.pool = ranks.map((rank, i) => {
     const id = g.year * 10000 + i + 1
     const r = (n: number) => rnd(g.seed, id, n)
-    const pos = i < 8 ? [0, 6, 4, 9, 2, 8, 2, 1][i] : pick(bucket, r(1))
-    const stars = i < 32 ? 5 : i < 380 ? 4 : i < 1750 ? 3 : i < 3400 ? 2 : i < 4600 ? 1 : 0
+    const pos = pick(bucket, r(1))
+    const stars =
+      rank <= 32 ? 5 : rank <= 380 ? 4 : rank <= 1750 ? 3 : rank <= 3400 ? 2 : rank <= 4600 ? 1 : 0
     const talent = clamp(
       Math.round(44 + stars * 7 + (r(2) - 0.5) * 21 + (r(4) < 0.055 ? 18 : 0)),
       36,
       94,
     )
-    const p = base(id, pos, -1, 0, talent)
-    p.name = person(id + g.seed)
-    p.face = Math.floor(r(6) * 32)
+    const p = base(g.seed, id, pos, -1, 0, talent)
     p.stars = stars
-    p.rank = i + 1
+    p.rank = rank
     p.state =
       r(8) < 0.66
         ? pick('CA TX FL TX GA OH CA LA TX FL PA AL NC MI NJ AZ SC WA VA TN'.split(' '), r(9))
         : pick(states, r(9))
-    p.due = 8 + Math.floor(r(12) * 36)
-    if (p.due >= 22 && p.due <= 25) p.due += 4
-    if (i < 8) {
-      p.rank = [3, 52, 126, 37, 412, 604, 1895, 800][i]
-      p.stars = i === 0 ? 5 : i < 4 ? 4 : i === 6 ? 2 : 3
-      p.face = start ? i : Math.floor(r(6) * 32)
-      if (start) p.name = showcase[i]
-      p.state = [local, 'CA', 'TX', 'FL', 'GA', 'OH', local, 'WA'][i]
-      p.talent = [84, 78, 74, 79, 72, 66, 81, 67][i]
-      p.due = [12, 18, 24, 15, 30, 39, 29, 19][i]
-    }
-    if (i >= 8)
-      for (const [j, n] of [3, 52, 126, 37, 412, 604, 1895, 800].entries())
-        if (i + 1 === n) {
-          p.rank = [0, 1, 2, 4, 5, 6, 7, 8][j]
-          p.stars = 5
-          p.talent = Math.round(71 + 18 * r(2))
-        }
-    if (i >= 8 && i < 8 + alumni.length) {
-      const dad = alumni[i - 8]
+    // Weeks 8–43, excluding the four-week dead period.
+    p.due = 8 + Math.floor(r(12) * 32)
+    if (p.due >= 22) p.due += 4
+    const dad = alumni[i]
+    if (dad) {
       p.name = p.name.split(' ')[0] + ' ' + dad.name.split(' ')[1]
       p.dad = dad.name
       p.state = dad.state
@@ -309,19 +335,14 @@ function generate(g: Game) {
       6,
       85,
     )
-    if (i < 8)
-      p.interest = clamp([78, 65, 57, 49, 72, 46, 82, 51][i] + Math.floor((you(g).rating - 90) / 3))
-    p.trend = i % 3 === 2 ? -1 : 1
+    p.trend = r(15) < 1 / 3 ? -1 : 1
     for (let k = 0; k < 7; k++) {
       const a = pick(k < 4 && p.stars >= 4 ? top : pipelines, r(22 + k)).i
       if (!p.rivals.includes(a)) p.rivals.push(a)
     }
     return p
   })
-  g.board = g.pool.slice(0, 8).map((p) => p.id)
-  g.pool.slice(0, 6).forEach((p, i) => (p.scout = 30 + ((i * 17) % 49)))
-  g.films = [6, 2493, 3751, 4483].map((i) => g.pool[i].id)
-  g.demand = g.pool[2].id
+  openingBoard(g)
 }
 export function report(
   g: Game,
@@ -368,9 +389,11 @@ function kickoff(g: Game) {
     }
     order.splice(1, 0, order.pop()!)
   }
-  const p = g.pool[0]
+  const p = g.pool[0],
+    priority = g.pool[2],
+    film = g.pool[6]
   for (const p of g.pool.filter((p) => p.dad)) {
-    g.films.push(p.id)
+    if (!g.films.includes(p.id)) g.films.push(p.id)
     report(
       g,
       'player',
@@ -387,29 +410,37 @@ function kickoff(g: Game) {
     'film',
     ['New film submissions', '新しい映像が届きました'],
     [
-      'Four prospects sent tape. Check the release on that local two-star receiver.',
-      '候補4人から映像が到着。地元の星2のWRのスタートに注目。',
+      'Four prospects sent tape. Take a look at ' +
+        P[film.pos] +
+        ' ' +
+        film.name +
+        ' from ' +
+        film.state +
+        '.',
+      '候補4人から映像が到着。' + film.state + '州の' + P[film.pos] + '、' + film.name + 'に注目。',
     ],
-    g.pool[6],
+    film,
   )
   report(
     g,
     'coach',
     ['Season recruiting priorities', '今季の補強方針'],
     [
-      'Start with offensive tackle. Our booster is backing ' +
-        g.pool[2].name +
+      'Our booster is backing ' +
+        P[priority.pos] +
+        ' ' +
+        priority.name +
         '. Sign him for a budget boost next year.',
-      'OTの補強が急務だ。寄付者が推す' + g.pool[2].name + 'を獲得すれば来年の予算が増える。',
+      '寄付者が推す' + P[priority.pos] + 'の' + priority.name + 'を獲得すれば来年の予算が増える。',
     ],
-    g.pool[2],
+    priority,
   )
   report(
     g,
     'player',
     [p.name + ' checks in', p.name + ' からの連絡'],
     [
-      'Coach, where would I fit in your offense? Can we talk this week?',
+      'Coach, where would I fit on your team? Can we talk this week?',
       'コーチ、自分はどんな役割を任されますか？今週話せますか？',
     ],
     p,
@@ -427,20 +458,22 @@ function kickoff(g: Game) {
 export function create(
   me = 0,
   name = 'Alex Morgan',
-  seed = 73,
+  seed = crypto.getRandomValues(new Uint32Array(1))[0],
   bg = 2,
   home = S[me].state,
   alma = me,
 ): Game {
   const teams = S.map(({ rating }, i): Team => {
     const nil = salary(rating, i)
-    const players = bucket.map((pos, j) => {
+    const positions = shuffled(bucket, seed, i, 32)
+    const players = positions.map((pos, j) => {
       const id = 1000000 + i * 1000 + j
       const p = base(
+        seed,
         id,
         pos,
         i,
-        1 + ((j + i) % 4),
+        1 + Math.floor(rnd(seed, id, 33) * 4),
         Math.round(25 + rating * 0.5 + 16 * rnd(id, seed) - 5),
       )
       p.nil = Math.floor(nil * (0.003 + 0.008 * rnd(seed, id, 7)))
@@ -1262,7 +1295,7 @@ function turnover(g: Game) {
       let count = t.players.filter((p) => p.pos === pos).length
       while (count < Math.ceil(need[pos] * 0.72) && t.players.length < rules.limit) {
         const id = 100000000 + g.year * 20000 + i * 120 + pos * 9 + count++
-        t.players.push(base(id, pos, i, 1, 40 + (id % 20)))
+        t.players.push(base(g.seed, id, pos, i, 1, 40 + Math.floor(rnd(g.seed, id, 34) * 20)))
       }
     }
     t.used = t.players.filter((p) => p.year < 4).reduce((a, p) => a + p.nil, 0)
@@ -1364,8 +1397,11 @@ export function advance(g: Game) {
         )
     }
     if (g.week % 4 === 0 && g.week < 36) {
-      const p = g.pool[3200 + g.week * 24]
-      if (p.chosen < 0) {
+      const submissions = g.pool.filter(
+        (p) => p.chosen < 0 && p.due > g.week && p.stars <= 3 && !g.films.includes(p.id),
+      )
+      if (submissions.length) {
+        const p = pick(submissions, rnd(g.seed, g.year, g.week, 54))
         g.films.push(p.id)
         report(
           g,
