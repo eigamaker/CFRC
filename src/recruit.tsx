@@ -1,3 +1,6 @@
+import { date, deadline } from './dates'
+import { fitsRequest, playerStyle, requests, lead } from './strategy'
+import { ability, risk } from './engine'
 import { useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
@@ -31,7 +34,7 @@ import {
   type Act,
   type Game,
 } from './engine'
-import { schools as S, positions as P, states, archetypes, motives } from './schools'
+import { schools as S, positions as P, states, motives } from './schools'
 import { Face, Shell, Panel, Stars, Person, Mark, Badge, Meter, useGame, type View } from './ui'
 export function Interest({ p }: { p: Player }) {
   return (
@@ -47,13 +50,14 @@ export function Interest({ p }: { p: Player }) {
   )
 }
 export function Board({ page, filter = '' }: { page: string; filter?: string }) {
-  const { g, t, open, profile, save, go } = useGame()
+  const { g, t, open, profile, save, go, ja } = useGame()
   const compact = page === 'office',
     board = page === 'board' || compact,
     portal = page === 'portal',
     visits = page === 'visits'
   const [st, setSt] = useState(filter.split(':')[0]),
     [pos, setPos] = useState(filter.split(':')[1] || ''),
+    [matchOnly, setMatchOnly] = useState(false),
     [min, setMin] = useState(0),
     [q, setQ] = useState(''),
     [sorting, sort] = useState(board ? '' : 'Rank'),
@@ -72,6 +76,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
       (!visits || p.chosen < 0) &&
       (!st || st === p.state) &&
       (!pos || pos === P[p.pos]) &&
+      (!matchOnly || fitsRequest(you(g), p)) &&
       p.stars >= min &&
       p.name.toLowerCase().includes(q.toLowerCase()) &&
       (!status ||
@@ -85,12 +90,19 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
       State: p.state,
       Rating: p.stars,
       Interest: p.interest,
-      Fit: fit(you(g), p.pos),
+      Fit: sorting === 'Fit' ? fit(you(g), p.pos, p) : 0,
       NIL: p.ask,
-      Due: p.due,
+      Due: p.portal ? 49 + p.due / 10 : p.due,
       Scout: p.scout,
     })[sorting] ?? 0
-  if (sorting) filtered.sort((a, b) => (value(a) > value(b) ? dir : value(a) < value(b) ? -dir : 0))
+  if (sorting) {
+    const keys = new Map(filtered.map((p) => [p.id, value(p)]))
+    filtered.sort((a, b) => {
+      const left = keys.get(a.id)!,
+        right = keys.get(b.id)!
+      return left > right ? dir : left < right ? -dir : 0
+    })
+  }
   const from = Math.min(index, Math.max(0, Math.floor((filtered.length - 1) / 40) * 40))
   const rows = filtered.slice(from, from + (compact ? 6 : 40))
   function th(key: string, ja: string) {
@@ -131,28 +143,70 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
     save([n + ' players updated', n + '人更新'])
     select([])
   }
-  if (portal && !g.day)
+  if (portal && !g.day) {
+    const next = { ...g, year: g.year + Number(g.week > 49) }
+    const returning = you(g)
+      .players.filter((p) => p.year < 4 && !p.retained)
+      .sort((a, b) => risk(b) - risk(a))
     return (
-      <Panel title={t('Transfer window · Week 49', '移籍期間 · 第49週')}>
-        <div className="scene transfer" />
-        <div className="pad">
-          <p>
-            {t(
-              'The market runs for 10 days. Retain at-risk players in weeks 45–48, then reserve money to bid on experienced talent.',
-              '移籍市場は10日間。45〜48週で引き留めを行い、即戦力を獲得する資金を残そう。',
-            )}
-          </p>
-          <button className="btn primary" onClick={() => go('roster')}>
-            {t('Check retention', '引き留めを確認')}
-          </button>
-        </div>
-      </Panel>
+      <div className="stack">
+        <section className="briefBanner">
+          <div>
+            <small>{t('Retention', '引き留め')}</small>
+            <h2>
+              {date(next, ja, 45, true)} – {date(next, ja, 48, true)}
+            </h2>
+          </div>
+          <div>
+            <small>{t('Transfer window', '移籍期間')}</small>
+            <h2>
+              {date(next, ja, 49, true)} – {date(next, ja, 49, false, 10)}
+            </h2>
+          </div>
+          <div>
+            <small>{t('Projected openings', '来季の空き枠')}</small>
+            <h2>{spots(g)}</h2>
+          </div>
+        </section>
+        <Panel
+          title={t('Retention watch', '移籍リスク上位')}
+          link={t('Check retention', '引き留めを確認')}
+          on={() => go('roster')}
+        >
+          <div className="scroll">
+            <table className="dense">
+              <thead>
+                <tr>
+                  {[t('Player', '選手'), 'OVR', 'NIL', t('Risk', '移籍リスク'), ''].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {returning.slice(0, 6).map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <Person p={p} small />
+                    </td>
+                    <td>{p.talent}</td>
+                    <td>{money(p.nil)}</td>
+                    <td>{risk(p)}%</td>
+                    <td>
+                      <ActButton p={p} a="retain" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      </div>
     )
+  }
   return (
     <>
       {!compact && (
         <div className="tools">
-          {portal && <div className="scene transfer openWindow" />}
           <div className="row filters">
             <label className="query">
               <Search size={16} />
@@ -190,6 +244,16 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
               <option value="offered">{t('Offered', 'オファー済')}</option>
               <option value="won">{t('Committed here', '自校内定')}</option>
             </select>
+            <button
+              className={'btn ' + (matchOnly ? 'primary' : '')}
+              aria-pressed={matchOnly}
+              onClick={() => {
+                setMatchOnly(!matchOnly)
+                setIndex(0)
+              }}
+            >
+              {t('Staff matches', '希望タイプ一致')}
+            </button>
             {board && (
               <button className="btn" onClick={() => sort('')}>
                 {t('Priority order', '優先順')}
@@ -289,12 +353,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
                     </td>
                   )}
                   <td>
-                    <Person
-                      p={p}
-                      sub={
-                        compact ? p.state + '  ·  #' + p.rank : t(archetypes[p.pos], positionsJa[p.pos])
-                      }
-                    />
+                    <Person p={p} sub={compact ? p.state + '  ·  #' + p.rank : playerStyle(p, ja)} />
                   </td>
                   <td>
                     <strong>{P[p.pos]}</strong>
@@ -307,7 +366,14 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
                       <td>{p.rank || '—'}</td>
                       <td>{p.state}</td>
                       <td>{range(p)}</td>
-                      <td>{fit(you(g), p.pos)}</td>
+                      <td>
+                        {fit(you(g), p.pos, p)}{' '}
+                        {fitsRequest(you(g), p) && (
+                          <span className="fitMark" title={t('Staff match', '希望と一致')}>
+                            ✓
+                          </span>
+                        )}
+                      </td>
                     </>
                   )}
                   <td>
@@ -316,10 +382,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
                   {!compact && (
                     <>
                       <td>{money(p.ask)}</td>
-                      <td>
-                        {p.portal ? 'D' : 'W'}
-                        {p.due}
-                      </td>
+                      <td>{deadline(g, ja, p)}</td>
                     </>
                   )}
                   <td>
@@ -407,38 +470,50 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
 function toggleBoard(g: Game, p: Player) {
   g.board = g.board.includes(p.id) ? g.board.filter((v) => v !== p.id) : [...g.board, p.id]
 }
-const positionsJa =
-  '司令塔 突破型 縦の脅威 レシーバー パス保護 パワー型 スピード型 ラン守備 司令塔 マン守備 ゾーン守備 精度型 飛距離型'.split(
-    ' ',
-  )
 const jaMotives = ['出場機会', '学業', 'プロへの道', '家族・地元', 'NIL', '優勝']
 const skillNames = ['Speed', 'Strength', 'Technique', 'Awareness', 'Discipline', 'Agility']
 function Report({ p }: { p: Player }) {
-  const { g, t } = useGame()
+  const { g, t, ja } = useGame()
+  const own = p.school === g.me && you(g).players.includes(p)
   return (
     <div className="report">
       <h3>
-        {t('Scouting report', 'スカウト評価')} <em>{range(p)}</em>
+        {own ? t('Staff evaluation', 'スタッフ評価') : t('Scouting report', 'スカウト評価')}{' '}
+        <em>{own ? 'OVR ' + p.talent : range(p)}</em>
       </h3>
-      <p>
-        {t('Confidence', '確度')} · {p.scout}%
-      </p>
-      <Meter n={p.scout} />
+      {!own && (
+        <>
+          <p>
+            {t('Confidence', '確度')} · {p.scout}%
+          </p>
+          <Meter n={p.scout} />
+        </>
+      )}
       {skillNames.map((s, i) => (
         <div className="line" key={s}>
           <span>{t(s, ['速度', '筋力', '技術', '判断力', '規律', '敏捷性'][i])}</span>
-          <b>{p.scout < (i + 1) * 10 ? '?' : range(p, i)}</b>
+          <b>{own ? ability(p, i) : p.scout < (i + 1) * 10 ? '?' : range(p, i)}</b>
         </div>
       ))}
       <p>
-        {p.scout >= 45
-          ? +range(p).split('–')[0] > 70
-            ? t('Scout: An explosive first step. Worth a closer look.', '初速が抜群。さらに調査したい。')
-            : t('Scout: Check consistency against better competition.', '強豪相手の安定感を確認したい。')
-          : t('Watch film to narrow the projection.', '映像で推定範囲を絞ろう。')}
+        {own
+          ? t('Ratings update after offseason development.', 'オフの成長後に評価を更新。')
+          : p.scout >= 45
+            ? +range(p).split('–')[0] > 70
+              ? t(
+                  'Scout: An explosive first step. Worth a closer look.',
+                  '初速が抜群。さらに調査したい。',
+                )
+              : t(
+                  'Scout: Check consistency against better competition.',
+                  '強豪相手の安定感を確認したい。',
+                )
+            : t('Watch film to narrow the projection.', '映像で推定範囲を絞ろう。')}
       </p>
       <p>
-        {t('Coach fit', '戦術適合度')} · {fit(you(g), p.pos)}/100
+        {t('Coach fit', '戦術適合度')} · {fit(you(g), p.pos, p)}/100
+        <br />
+        {lead(p.pos)} · {requests(you(g), p.pos, ja)} {fitsRequest(you(g), p) && '✓'}
       </p>
     </div>
   )
@@ -465,7 +540,7 @@ export function ActButton({ p, a, label }: { p: Player; a: Act; label?: ReactNod
   )
 }
 export function Profile({ p }: { p: Player }) {
-  const { g, t, save, open } = useGame(),
+  const { g, t, save, open, ja } = useGame(),
     [tab, setTab] = useState(0),
     [note, set] = useState(p.note || '')
   const tracked = g.board.includes(p.id),
@@ -478,7 +553,7 @@ export function Profile({ p }: { p: Player }) {
       <div className="bio">
         <Face id={p.id} n={p.face} size={106} />
         <div>
-          <Stars n={p.stars} />
+          {active ? <Stars n={p.stars} /> : <strong>OVR {p.talent}</strong>}
           <h1>{p.name}</h1>
           <div>
             {P[p.pos]} · {p.state} ·{' '}
@@ -487,7 +562,7 @@ export function Profile({ p }: { p: Player }) {
               : p.portal
                 ? t('Transfer', '移籍')
                 : '#' + p.rank + ' ' + t('National', '全米')}{' '}
-            · {t(archetypes[p.pos], positionsJa[p.pos])}
+            · {playerStyle(p, ja)}
           </div>
           <div>
             {69 + (p.id % 9)} in · {([4, 5, 6, 7].includes(p.pos) ? 255 : 168) + (p.id % 48)} lbs{' '}
@@ -524,11 +599,13 @@ export function Profile({ p }: { p: Player }) {
           t('Family', '家族'),
           t('History & notes', '履歴・メモ'),
           t('Predictions', '記者予想'),
-        ].map((s, i) => (
-          <button key={s} className={tab === i ? 'active' : ''} onClick={() => setTab(i)}>
-            {s}
-          </button>
-        ))}
+        ]
+          .slice(0, active ? 4 : 3)
+          .map((s, i) => (
+            <button key={s} className={tab === i ? 'active' : ''} onClick={() => setTab(i)}>
+              {s}
+            </button>
+          ))}
       </div>
       <div className="pad">
         {tab === 0 && (
@@ -538,8 +615,7 @@ export function Profile({ p }: { p: Player }) {
               {active ? (
                 <>
                   <h3>
-                    {t('School race', '志望校')} · {p.portal ? 'D' : 'W'}
-                    {p.due}
+                    {t('School race', '志望校')} · {deadline(g, ja, p)}
                   </h3>
                   <Interest p={p} />
                   {bids(g, p)
@@ -618,7 +694,7 @@ export function Profile({ p }: { p: Player }) {
                   {p.name.split(' ')[1]} · {t('Family', '家族')}
                 </h3>
                 <p>
-                  {p.met || p.scout >= 60
+                  {p.school === g.me || p.met || p.scout >= 60
                     ? t(motives[p.family], jaMotives[p.family])
                     : t(
                         'Arrange a visit or research their background.',
@@ -627,12 +703,15 @@ export function Profile({ p }: { p: Player }) {
                 </p>
               </div>
             </div>
-            <p>
-              {t(
-                'Home visits require a Contact week. Official visits run W17–41 outside the dead period.',
-                '家庭訪問は接触週のみ。公式訪問は17〜41週の接触禁止期間外。',
-              )}
-            </p>
+            {active && (
+              <p>
+                {t(
+                  'Home visits require a Contact week. Official visits outside the dead period · ',
+                  '家庭訪問は接触週のみ。公式訪問は接触禁止期間を除く · ',
+                )}
+                {date(g, ja, 17, true)} – {date(g, ja, 41, true)}
+              </p>
+            )}
           </>
         )}
         {tab === 2 && (
@@ -718,7 +797,7 @@ export function Deal({ p, view }: { p: Player; view: View }) {
   return (
     <Shell title={t(actions[a][2], actions[a][3])}>
       <div className="bio">
-        <Face id={family?p.id%8:p.id} size={86} adult={family} n={family ? p.id % 8 : p.face} />
+        <Face id={family ? p.id % 8 : p.id} size={86} adult={family} n={family ? p.id % 8 : p.face} />
         <div>
           <h2>{p.name}</h2>
           {offer ? (

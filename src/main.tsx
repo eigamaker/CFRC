@@ -1,3 +1,4 @@
+import { Needs, Staff, Boosters } from './Staff'
 import { EventView } from './broadcast'
 import { respond, situations } from './stories'
 import { ping, soundtrack, volume, type Channel } from './sound'
@@ -6,6 +7,8 @@ import { useState, useEffect, useRef } from 'react'
 import { get, set, keys } from 'idb-keyval'
 import {
   LayoutDashboard,
+  Handshake,
+  UserRoundCog,
   Inbox,
   CalendarDays,
   ClipboardList,
@@ -44,6 +47,7 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
+import './management.css'
 import './broadcast.css'
 import { Landing } from './Landing'
 import { Coach } from './Coach'
@@ -58,7 +62,9 @@ const nav: [Page, LucideIcon, string, string][] = [
   ['map', Map, 'Recruiting Map', '全米マップ'],
   ['visits', CalendarCheck, 'Visits', '公式訪問'],
   ['roster', Shirt, 'Roster', 'ロースター'],
+  ['staff', UserRoundCog, 'Coaching Staff', 'コーチ陣'],
   ['money', Wallet, 'NIL & Finances', 'NIL・予算'],
+  ['boosters', Handshake, 'Boosters', '寄付団体'],
   ['portal', ArrowLeftRight, 'Transfer Portal', '移籍市場'],
   ['games', Trophy, 'Gameday', '試合'],
   ['network', Newspaper, 'National Network', '全米ニュース'],
@@ -70,7 +76,7 @@ const labels: Record<number, Pair> = {
   0: ['Overview', '概要'],
   3: ['Recruiting', 'リクルート'],
   8: ['Program', 'チーム'],
-  12: ['Around the game', '記録・キャリア'],
+  14: ['Around the game', '記録・キャリア'],
 }
 function Saves({ start }: { start: (g: Game) => void }) {
   const { t, g, save } = useGame(),
@@ -378,6 +384,10 @@ function App({
       case 'roster':
       case 'money':
         return <Roster moneyPage={page === 'money'} />
+      case 'staff':
+        return <Staff />
+      case 'boosters':
+        return <Boosters />
       case 'games':
         return <Games />
       case 'career':
@@ -525,7 +535,10 @@ function App({
                 </div>
               )}
             </div>
-            <div key={page}>{content()}</div>
+            <div key={page}>
+              {['board', 'search', 'film', 'map', 'visits', 'portal'].includes(page) && <Needs />}
+              {content()}
+            </div>
           </div>
         </main>
         {v === 'save' ? (
@@ -596,8 +609,8 @@ function App({
               <h3>03 / {t('Follow their careers', '成長を見届ける')}</h3>
               <p>
                 {t(
-                  'Advance with Ctrl + Enter. Coaches manage games. Review commitments in week 44, retain players in weeks 45–48 and use the portal in week 49. Progress saves automatically.',
-                  'Ctrl + Enterで進行。試合はコーチにお任せ。44週は入学確定、45〜48週は引き留め、49週は移籍。進行は自動保存。',
+                  'Advance with Ctrl + Enter. Coaches manage games. See Calendar for signing, retention and transfer dates. Progress saves automatically.',
+                  'Ctrl + Enterで進行。試合はコーチにお任せ。サイン日・引き留め・移籍期間はカレンダーで確認。進行は自動保存。',
                 )}
               </p>
               <button className="btn primary" onClick={changeLang}>
@@ -608,9 +621,7 @@ function App({
         ) : v === 'story' && e ? (
           <Shell title={t(...e.title)}>
             <div className="pad">
-              <small>
-                {e.year} · W{e.week}
-              </small>
+              <small>{date(e, ja)}</small>
               <p>{t(...e.body)}</p>
               <Reply e={e} />
               {e.pid && locate(g, e.pid) && (

@@ -1,28 +1,25 @@
 import { outreach, situations } from './stories'
 import { schools as S, positions as P, states, need, rules } from './schools'
-export function rnd(...seeds: number[]) {
-  let h = 2166136261
-  for (const s of seeds) h = Math.imul(h ^ (s | 0), 16777619)
-  h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
-  h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
-}
-const pick = <T>(a: T[], n: number) => a[Math.floor(n * a.length)]
-export const clamp = (n: number, l = 0, h = 100) => Math.min(h, Math.max(l, n))
-const first =
-  'Malik Jaylen Jalen Isaiah Caleb Micah Darius Aiden Tre Mason Jordan Emmett Leo Andre Carson Kai Dallas Travis Jace DeAndre Bryce Ethan Jackson Austin Marcus Adrian Eli Damon Noah Julius Dylan Dante Donovan Devin Charles Omar Zion Cole Terrell Anthony Jamal Amari Amon James Cam Ryan Christian Julian Hunter Tanner Quinn Chase David Brady Jameson Xavier Chris Dominic Nate Myles Jacoby Kendall Trey Theo Miles Daniel Robert Blake CJ Cooper Logan Jake Lamar Troy Tyrese Luke Kenny Kaden Jeremiah Hudson Jaxson'.split(
-    ' ',
-  )
-const last =
-  'Jones Howard Harris Webb Oakley Jones Reed Thomas Mercer Stewart Taylor Lewis Smith Johnson Walker Barnes Clark Lee McCoy Daniels Jefferson Williams Jackson Wright Alexander Carter Graham Hines Flores Butler King Powers Daniels Henderson Hill Castillo Harper Williams Moore Jenkins Fields Banks Lawson White Ellis Ortiz Jones Mendoza Edwards Brown Young Grant Bryant Okafor Foster Allen Ward Price Martin Thompson Owens Scott Sanders Simpson Moss Clark Hunt Faumuina Harris Davis Ewers Holland Green Hall Jefferson Lopez Butler Washington Cook Morgan Robinson Ross Baker Wright Rogers Murphy Nguyen James Coleman Keller Tate Woods Simmons Hicks Wilson Harris Lawson Garrett Clark Sullivan Allen Holmes Perry Ruiz Cohen Mason Franklin Austin Gray Bell Powell Grant Nelson Hill Brooks Cooper Moore Davis Stone Rivers Fisher Hughes Porter'.split(
-    ' ',
-  )
-export const person = (id: number) => pick(first, rnd(id, 1)) + ' ' + pick(last, rnd(id, 2))
+import { rnd, person, clamp, pick, first, last } from './random'
+export { rnd, person, clamp } from './random'
+import { date } from './dates'
+import {
+  coachStaff,
+  pipeline,
+  targets,
+  fitsRequest,
+  lead,
+  turn,
+  settleBackers,
+  staffBrief,
+  type Backer,
+} from './strategy'
 export type Pair = [string, string]
 export interface Player {
   id: number
   name: string
   face: number
+  alternateStyle?: boolean
   state: string
   pos: number
   rank: number
@@ -84,6 +81,7 @@ export interface Team {
   power: number
 }
 export type Story = {
+  day?: number
   topic?: keyof typeof situations
   reply?: number
   type: string
@@ -114,12 +112,12 @@ export type Match = {
   drives?: Drive[]
 }
 export type CoachStyle = {
-  hair:number
-  skin:number
-  dye:number
-  glasses:boolean
-  beard:boolean
-  headset:boolean
+  hair: number
+  skin: number
+  dye: number
+  glasses: boolean
+  beard: boolean
+  headset: boolean
 }
 
 export interface Game {
@@ -150,6 +148,8 @@ export interface Game {
   queue: Story[]
   hours: number
   expenses: number
+  outreachTurn?: number
+  backers?: Record<number, Backer[]>
   pipeline: Record<string, number>
   jobs: number[]
   staff: string[]
@@ -164,8 +164,11 @@ export interface Game {
 }
 export const you = (g: Game) => g.teams[g.me]
 export const hours = (g: Game) => 24 + g.level * 6 + g.staff.length * 2
-export const money = (n: number) => (n >= 1000 ? '$' + (n / 1000).toFixed(2) + 'M' : '$' + n + 'K')
-export const time = (g: Game) => g.year * 1000 + g.week * 12 + g.day
+export const money = (n: number) =>
+  (n < 0 ? '−' : '') +
+  '$' +
+  (Math.abs(n) >= 1000 ? (Math.abs(n) / 1000).toFixed(2) + 'M' : Math.abs(n) + 'K')
+export const time = turn
 export const locate = (g: Game, id: number) =>
   g.pool.find((p) => p.id === id) ||
   g.archive.find((p) => p.id === id) ||
@@ -182,11 +185,12 @@ const group = (s: string) =>
     'PA NY MD NJ VA WV DE MA CT RI NH VT ME DC',
   ].findIndex((v) => v.split(' ').includes(s))
 export const nearby = (a: string, b: string) => (a === b ? 2 : group(a) === group(b) ? 1 : 0)
-export function fit(t: Team, pos: number) {
-  const gap = need[pos] - t.players.filter((p) => p.pos === pos && p.year < 4).length
+export function fit(t: Team, pos: number, player?: Player) {
+  const gap = targets(t)[pos] - t.players.filter((p) => p.pos === pos && p.year < 4).length
   return clamp(
-    65 +
-      gap * 6 +
+    58 +
+      (player && fitsRequest(t, player) ? 12 : 0) +
+      gap * 5 +
       ([
         [0, 2, 4],
         [0, 1, 2, 8],
@@ -227,6 +231,7 @@ function base(
     id,
     name: pick(first, trait(1)) + ' ' + pick(last, trait(2)),
     face: Math.floor(trait(7) * 32),
+    alternateStyle: trait(8) < 0.5,
     state: pick(states, trait(3)),
     pos,
     rank: 0,
@@ -273,7 +278,7 @@ function openingBoard(g: Game) {
     .sort((a, b) => b.score - a.score)
     .slice(0, 8)
     .map((x) => x.player)
-  // Keep the spotlight and the film story tied to their original players even if the board is edited.
+  // Keep the kickoff mail and the film story tied to their original players even if the board is edited.
   const selected = new Set(targets)
   g.pool = [...targets, ...g.pool.filter((p) => !selected.has(p))]
   g.board = targets.map((p) => p.id)
@@ -286,6 +291,7 @@ function openingBoard(g: Game) {
 
 function generate(g: Game) {
   const local = S[g.me].state
+  const staff = coachStaff(g)
   const pipelines = S.map((s, i) => ({ i, s })).filter((x) => x.i !== g.me)
   const top = pipelines.filter((x) => x.i < 68)
   // National rank is a permutation, independent of the player's permanent ID.
@@ -336,8 +342,7 @@ function generate(g: Game) {
           p.stars * 4 +
           nearby(local, p.state) * 12 +
           r(14) * 24 +
-          (g.pipeline[p.state] || 0) +
-          (p.state === g.home ? 6 : 0) +
+          pipeline(g, p.state, staff).total +
           (p.dad ? 20 : 0) +
           g.trust / 12 +
           (g.alma === g.me ? 2 : 0),
@@ -363,7 +368,7 @@ export function report(
   scene?: number,
   global = false,
 ) {
-  const e: Story = { type, title, body, pid: p?.id, year: g.year, week: g.week, scene }
+  const e: Story = { day: g.day, type, title, body, pid: p?.id, year: g.year, week: g.week, scene }
   const list = global ? g.news : g.mail
   list.unshift(e)
   list.length = Math.min(list.length, 120)
@@ -379,8 +384,7 @@ export function report(
   return e
 }
 export function memo(g: Game, p: Player, a: string, b: string) {
-  const stamp = g.year + ' W' + g.week + ' · '
-  ;(p.log ??= []).unshift([stamp + a, stamp + b])
+  ;(p.log ??= []).unshift([date(g, false) + ' · ' + a, date(g, true) + ' · ' + b])
 }
 function kickoff(g: Game) {
   generate(g)
@@ -399,6 +403,7 @@ function kickoff(g: Game) {
     }
     order.splice(1, 0, order.pop()!)
   }
+  report(g, 'coach', [you(g).coach + ' · Staff requests', you(g).coach + ' · 補強指示'], staffBrief(g))
   const p = g.pool[0],
     priority = g.pool[2],
     film = g.pool[6]
@@ -434,7 +439,7 @@ function kickoff(g: Game) {
   report(
     g,
     'coach',
-    ['Season recruiting priorities', '今季の補強方針'],
+    ['Alumni Circle · Priority signing', '同窓会 · 獲得希望'],
     [
       'Our booster is backing ' +
         P[priority.pos] +
@@ -564,7 +569,10 @@ export function locked(g: Game, p: Player, a: Act, value = 0, bonus = 0): Pair |
   if (a === 'retain') {
     if (value < 0 || !Number.isFinite(value)) return ['Invalid amount', '無効な金額']
     if (g.week < 45 || g.week > 48 || p.retained || p.year === 4 || p.school !== g.me)
-      return ['Retention opens W45–48 for returning players', '引き留めは45〜48週、在学生のみ']
+      return [
+        'Returning players only · ' + date(g, false, 45, true) + ' – ' + date(g, false, 48, true),
+        '在学生のみ · ' + date(g, true, 45, true) + ' – ' + date(g, true, 48, true),
+      ]
     if (margin(g) < value) return ['Over budget', '予算超過']
   } else {
     if (
@@ -589,9 +597,15 @@ export function locked(g: Game, p: Player, a: Act, value = 0, bonus = 0): Pair |
     )
       return ['Outside contact window', '接触期間外']
     if (a === 'camp' && (p.camp || g.week >= 20))
-      return ['Camp closes W20', '招待済みまたはキャンプ終了']
+      return [
+        'Camp closes ' + date(g, false, 20, true),
+        '招待済みまたはキャンプ終了 · ' + date(g, true, 20, true),
+      ]
     if (a === 'visit' && (p.visit || g.week < 17 || g.week > 41))
-      return ['One visit, W17–41', '公式訪問は17〜41週に1回']
+      return [
+        'One visit · ' + date(g, false, 17, true) + ' – ' + date(g, false, 41, true),
+        '公式訪問は1回 · ' + date(g, true, 17, true) + ' – ' + date(g, true, 41, true),
+      ]
     if (a === 'family' && p.met) return ['Already visited', '訪問済み']
   }
   const [h, c] = actions[a]
@@ -621,8 +635,13 @@ export function act(g: Game, p: Player, a: Act, value = 0, pledge = 0, term = 1,
   if (!g.board.includes(p.id)) g.board.push(p.id)
   let change = 0
   if (a === 'film' || a === 'scout') {
+    const coach = coachStaff(g).find((c) => c.role === lead(p.pos))!
     p.scout = clamp(
-      p.scout + (a === 'film' ? 18 : 32) + (g.bg === 2 ? 6 : 0) + (g.staff.includes(p.state) ? 10 : 0),
+      p.scout +
+        coach.scout +
+        (a === 'film' ? 18 : 32) +
+        (g.bg === 2 ? 6 : 0) +
+        (g.staff.includes(p.state) ? 10 : 0),
     )
     if (a === 'film') g.films = g.films.filter((id) => id !== p.id)
   }
@@ -675,7 +694,7 @@ export function bids(g: Game, p: Player) {
         mine = i === g.me,
         amount = mine ? p.offer : aiOffer(g, p, i)
       const distance = nearby(S[i].state, p.state)
-      const shortage = fit(t, p.pos)
+      const shortage = fit(t, p.pos, p)
       const pull = mine
         ? p.interest
         : clamp(
@@ -730,8 +749,10 @@ export function forecast(g: Game, p: Player) {
   shares[0].pct += 100 - shares.reduce((a, s) => a + s.pct, 0)
   return shares
 }
+export const ability = (p: Player, i: number) =>
+  clamp(p.talent + (i < 0 ? 0 : Math.round(rnd(p.id, 31, i) * 24 - 10)))
 export function range(p: Player, i = -1) {
-  const v = clamp(p.talent + (i < 0 ? 0 : Math.round(rnd(p.id, 31, i) * 24 - 10)))
+  const v = ability(p, i)
   if (p.portal && i < 0) return String(v)
   const spread = Math.ceil((100 - p.scout) * 0.18) + 2
   const anchor = Math.round(v + (rnd(p.id, i, 14) - 0.5) * spread)
@@ -806,8 +827,10 @@ function commit(g: Game, p: Player) {
       'decision',
       title,
       [
-        'Mom stopped the ceremony. Reply in your inbox before the new decision in W' + p.due + '.',
-        '母親の反対で会見は中止。第' + p.due + '週の再発表までに受信箱から返信しよう。',
+        'Mom stopped the ceremony. Reply in your inbox before the new decision on ' +
+          date(g, false, p.due) +
+          '.',
+        '母親の反対で会見は中止。' + date(g, true, p.due) + 'の再発表までに受信箱から返信しよう。',
       ],
       p,
       2,
@@ -898,7 +921,7 @@ export function standings(g: Game, classes = false) {
   })
 }
 export const grade = (p: Player, t: Team) =>
-  p.talent + p.year * 1.5 + (t.scheme === p.id % 4 ? 5 : 0) - p.injury * 100
+  p.talent + p.year * 1.5 + (fitsRequest(t, p) ? 5 : 0) - p.injury * 100
 const starters = [1, 1, 3, 1, 2, 3, 2, 2, 3, 2, 2, 1, 1]
 export function depth(t: Team, pos: number) {
   return t.players.filter((p) => p.pos === pos).sort((a, b) => grade(b, t) - grade(a, t))
@@ -1199,8 +1222,7 @@ function resolvePromise(g: Game, p: Player) {
   p.pledge = 0
 }
 function turnover(g: Game) {
-  const me = you(g),
-    boost = g.pool.find((p) => p.id === g.demand)?.chosen === g.me
+  const me = you(g)
   const gems = me.players.filter((p) => p.yearSigned && p.stars < 3 && p.starts >= 6).length
   const efficiency = me.points / Math.max(1, me.cost / 1000)
   g.rep = clamp(
@@ -1214,7 +1236,7 @@ function turnover(g: Game) {
           Math.min(1, efficiency / 18),
       ),
   )
-  g.boost = boost ? Math.round(me.nil * 0.1) : 0
+  settleBackers(g)
   g.level = g.rep >= 85 ? 2 : g.rep >= 55 ? 1 : 0
   for (const p of g.archive) {
     if (!p.draft || p.pro === undefined) continue
@@ -1329,6 +1351,9 @@ function turnover(g: Game) {
 export function changeJob(g: Game, i: number) {
   if (!g.jobs.includes(i)) return
   g.me = i
+  g.boost = 0
+  g.demand = g.pool.find((p) => p.chosen < 0 && p.due > g.week && !p.portal && p.stars >= 3)?.id ?? 0
+  const staff = coachStaff(g)
   g.jobs = []
   g.fired = false
   g.rep = Math.max(30, g.rep)
@@ -1337,9 +1362,10 @@ export function changeJob(g: Game, i: number) {
     p.rivals = p.rivals.filter((v) => v !== i)
     p.offer = -1
     p.pledge = 0
-    p.interest = 32 + nearby(p.state, S[i].state) * 12
+    p.interest = clamp(32 + nearby(p.state, S[i].state) * 12 + pipeline(g, p.state, staff).total)
   }
   g.board = []
+  report(g, 'coach', ['Staff requests', '補強指示'], staffBrief(g))
   report(
     g,
     'coach',
@@ -1372,7 +1398,10 @@ export function advance(g: Game) {
           'Retention opens · ' + leaving.length + ' at risk',
           '引き留め解禁 · ' + leaving.length + '人が移籍を検討',
         ],
-        ['Use Roster to raise offers by week 48.', '48週までにロースターで契約を更新しよう。'],
+        [
+          'Use Roster to raise offers by ' + date(g, false, 48) + '.',
+          date(g, true, 48) + 'までにロースターで契約を更新しよう。',
+        ],
       )
     }
     if (g.week === 17)
@@ -1380,7 +1409,10 @@ export function advance(g: Game) {
         g,
         'coach',
         ['Open campus', 'キャンパス公開'],
-        ['Invite priority recruits before camp in week 20.', '第20週のキャンプ前に候補を招待しよう。'],
+        [
+          'Invite priority recruits before camp on ' + date(g, false, 20) + '.',
+          date(g, true, 20) + 'のキャンプ前に候補を招待しよう。',
+        ],
       )
     if (g.week === 25)
       report(

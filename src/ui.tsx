@@ -1,3 +1,7 @@
+import { date, deadline } from './dates'
+export { date }
+import { coachStaff, pipeline, cultivate, turn } from './strategy'
+import { rules } from './schools'
 import { Face } from './character'
 export { Face }
 import { createContext, useContext, type ReactNode, useState, useEffect } from 'react'
@@ -16,6 +20,8 @@ export type Page =
   | 'film'
   | 'map'
   | 'visits'
+  | 'staff'
+  | 'boosters'
   | 'roster'
   | 'money'
   | 'portal'
@@ -186,11 +192,11 @@ export function Shell({
   )
 }
 export function Badge({ p }: { p: Player }) {
-  const { g, t } = useGame()
+  const { g, t, ja } = useGame()
   if (p.postponedAt === g.week && p.chosen < 0)
     return (
       <span className="pill red">
-        {t('Postponed', '発表延期')} · W{p.due}
+        {t('Postponed', '発表延期')} · {deadline(g, ja, p)}
       </span>
     )
   return p.chosen >= 0 ? (
@@ -227,11 +233,6 @@ export function Toggle({
     </button>
   )
 }
-export const date = (g: Game, ja: boolean, week = g.week) =>
-  new Date(Date.UTC(g.year, 1, 2 + (week - 1) * 7 + (week === 49 ? g.day - 1 : 0))).toLocaleDateString(
-    ja ? 'ja-JP' : 'en-US',
-    { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' },
-  )
 const paths = feature(atlas as any, atlas.objects.states as any) as any
 const codes =
   '01 02 04 05 06 08 09 10 11 12 13 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 44 45 46 47 48 49 50 51 53 54 55 56'.split(
@@ -245,73 +246,161 @@ const geography = paths.features
   }))
   .filter((f: any) => f.code && f.d && Number.isFinite(f.center[0]))
 export function MapView() {
-  const { g, go, t } = useGame()
+  const { g, go, t, save } = useGame()
   const [pos, set] = useState(''),
     [state, hover] = useState(S[g.me].state)
+  const staff = coachStaff(g)
+  const network = pipeline(g, state, staff)
+  const regions = states
+    .map((code) => ({ code, ...pipeline(g, code, staff) }))
+    .filter((r) => r.total || r.personal || r.code === state)
+    .sort((a, b) => b.total - a.total)
   const counts: Record<string, number> = {}
   for (const p of g.pool)
     if ((!pos || P[p.pos] === pos) && p.chosen < 0) counts[p.state] = (counts[p.state] || 0) + 1
   const home = geography.find((f: any) => f.code === S[g.me].state).center
   return (
-    <Panel title={t('Open prospects by state', '州別の候補選手')}>
-      <div className="pad">
-        <div className="row">
-          <select value={pos} onChange={(e) => set(e.target.value)}>
-            <option value="">{t('All positions', '全ポジション')}</option>
-            {P.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-          <select value={state} onChange={(e) => hover(e.target.value)}>
-            {states.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-          <b>
-            {state} · {counts[state] || 0} {t('prospects', '人')} / {t('Pipeline', '人脈')}{' '}
-            {g.pipeline[state] || 0}
-          </b>
-          <button className="btn primary" onClick={() => go('search', state + ':' + pos)}>
-            {t('Explore', '検索')}
-            <ArrowRight size={15} />
-          </button>
-        </div>
-        <svg viewBox="0 0 975 610" className="map">
-          {geography.map(({ code, d, center: [x, y] }: any) => (
-            <g
-              key={code}
-              onMouseEnter={() => hover(code)}
-              onClick={() => go('search', code + ':' + pos)}
-            >
-              <path
-                d={d}
-                fill={state === code ? '#fbd047' : '#0d6146'}
-                fillOpacity={
-                  state === code
-                    ? 1
-                    : 0.17 +
-                      0.83 * Math.sqrt((counts[code] || 0) / Math.max(...Object.values(counts), 1))
-                }
-                stroke="white"
-                strokeWidth={1.6}
-              />
-              <text x={x} y={y} textAnchor="middle" fontSize="11">
-                {code}
-              </text>
-              {g.pool.some((p) => p.chosen === g.me && p.state === code) && (
+    <div className="mapSplit">
+      <Panel title={t('Open prospects by state', '州別の候補選手')}>
+        <div className="pad">
+          <div className="row filters">
+            <select value={pos} onChange={(e) => set(e.target.value)}>
+              <option value="">{t('All positions', '全ポジション')}</option>
+              {P.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <select value={state} onChange={(e) => hover(e.target.value)}>
+              {states.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <b>
+              {state} · {counts[state] || 0} {t('prospects', '人')}
+            </b>
+            <button className="btn primary" onClick={() => go('search', state + ':' + pos)}>
+              {t('Explore', '検索')}
+              <ArrowRight size={15} />
+            </button>
+          </div>
+          <svg viewBox="0 0 975 610" className="map">
+            {geography.map(({ code, d, center: [x, y] }: any) => (
+              <g key={code} onClick={() => hover(code)}>
                 <path
-                  d={'M' + home.join(' ') + ' Q' + x + ' ' + (home[1] - 150) + ' ' + x + ' ' + y}
-                  fill="none"
-                  stroke="#e58d11"
-                  strokeWidth="3"
-                  pointerEvents="none"
+                  d={d}
+                  fill={state === code ? '#fbd047' : '#0d6146'}
+                  fillOpacity={
+                    state === code
+                      ? 1
+                      : 0.17 +
+                        0.83 * Math.sqrt((counts[code] || 0) / Math.max(...Object.values(counts), 1))
+                  }
+                  stroke="white"
+                  strokeWidth={1.6}
                 />
+                <text x={x} y={y} textAnchor="middle" fontSize="11">
+                  {code}
+                </text>
+                {g.pool.some((p) => p.chosen === g.me && p.state === code) && (
+                  <path
+                    d={'M' + home.join(' ') + ' Q' + x + ' ' + (home[1] - 150) + ' ' + x + ' ' + y}
+                    fill="none"
+                    stroke="#e58d11"
+                    strokeWidth="3"
+                    pointerEvents="none"
+                  />
+                )}
+              </g>
+            ))}
+          </svg>
+        </div>
+      </Panel>
+      <div className="stack">
+        <Panel
+          title={
+            state + ' · ' + t('Pipeline', '人脈') + ' ' + (network.total >= 0 ? '+' : '') + network.total
+          }
+          link={t('Staff', 'スタッフ')}
+          on={() => go('staff')}
+        >
+          <div className="pipelineBody">
+            {[
+              [t('My network', '自分の人脈'), network.personal],
+              [t('Home ties', '出身地'), network.home],
+              ...staff.map((c, i) => [c.role + ' · ' + c.name, [network.hc, network.oc, network.dc][i]]),
+              [t('Regional scout', '地域スカウト'), network.scout],
+            ].map(([key, v]) => (
+              <div key={key} className="line">
+                <span>{key}</span>
+                <b>
+                  {+v > 0 ? '+' : ''}
+                  {v}
+                </b>
+              </div>
+            ))}
+            <button
+              className="btn primary"
+              disabled={
+                g.fired ||
+                g.hours < 2 ||
+                network.personal >= 15 ||
+                g.outreachTurn === turn(g) ||
+                rules.contact(g.week) === 'Dead'
+              }
+              onClick={() => {
+                if (cultivate(g, state)) save([state + ' · Network +1', state + ' · 人脈 +1'])
+              }}
+            >
+              {g.outreachTurn === turn(g)
+                ? t('Outreach complete', '今ターンは実施済み')
+                : rules.contact(g.week) === 'Dead'
+                  ? t('Dead period', '接触禁止期間')
+                  : t('Build ties · 2h / +1', '人脈を築く · 2h / +1')}
+            </button>
+            <p>
+              {t(
+                'Once per turn. Local interest rises by 1. Your network travels with you (cap +15). Combined ties affect new classes.',
+                '1ターンに1回。州内候補の関心+1。自分の人脈は転職しても継続（上限+15）。合計は翌年の候補に反映。',
               )}
-            </g>
-          ))}
-        </svg>
+            </p>
+          </div>
+        </Panel>
+        <Panel title={t('Active pipelines', '人脈一覧')}>
+          <div className="scroll">
+            <table className="dense">
+              <thead>
+                <tr>
+                  {['ST', t('You', '本人'), 'HC', 'OC', 'DC', t('Scout', '職員'), 'Σ'].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {regions.map((r) => (
+                  <tr
+                    key={r.code}
+                    className={r.code === state ? 'picked' : ''}
+                    onClick={() => hover(r.code)}
+                  >
+                    <td>
+                      <button className="link">{r.code}</button>
+                    </td>
+                    <td>{r.personal + r.home}</td>
+                    <td>{r.hc}</td>
+                    <td>{r.oc}</td>
+                    <td>{r.dc}</td>
+                    <td>{r.scout}</td>
+                    <td>
+                      <b>{r.total}</b>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
       </div>
-    </Panel>
+    </div>
   )
 }
 export function Field({ p, match = false }: { p?: Player; match?: boolean }) {

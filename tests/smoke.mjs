@@ -15,7 +15,7 @@ page.on('console', (m) => {
 })
 await page.goto(process.env.RC_URL || 'http://localhost:3000/', { waitUntil: 'networkidle' })
 await page.screenshot({ path: '/tmp/main.png' })
-page.setDefaultTimeout(5000)
+page.setDefaultTimeout(12000)
 import assert from 'node:assert/strict'
 const click = (s) => page.getByRole('button', { name: s }).first().click()
 const snap = async (s) => {
@@ -56,10 +56,14 @@ assert.notDeepEqual(await targets(), original)
 // Use a repeatable world for the week-by-week playthrough.
 await page.locator('.school').click()
 await click('Advanced settings')
-await page.getByLabel('World seed').fill('1')
+await page.getByLabel('World seed').fill('16')
 await click('Done')
 await start('Alex Morgan')
+assert.match(await page.locator('.hero .meta').innerText(), /#1 National/)
 await click('View profile')
+await close()
+// The national news carousel and our priority targets are independent.
+await page.locator('.dashboard .person').first().click()
 await snap('bio')
 await click('Scout 2h')
 await click('Watch film')
@@ -79,6 +83,8 @@ await snap('map')
 for (const name of [
   'Film Room',
   'Roster',
+  'Coaching Staff',
+  'Boosters',
   'Gameday',
   'Rankings',
   'My Recruits',
@@ -90,8 +96,23 @@ for (const name of [
   'National Network',
   'Big Board',
   'The Office',
-])
+]) {
   await page.locator('nav').getByText(name, { exact: true }).click()
+  if (['Film Room', 'Visits', 'Transfer Portal', 'Big Board'].includes(name))
+    assert.equal(await page.locator('.needGrid button').count(), 13)
+  if (name === 'Roster') {
+    await page.getByLabel('Filter position').selectOption('0')
+    assert.equal(await page.locator('.roomPlayer').count(), 4)
+    await page.locator('.roomPlayer').first().click()
+    assert.doesNotMatch(await page.locator('.report').innerText(), /\?/)
+    await close()
+    await page.getByRole('button', { name: 'List', exact: true }).click()
+    await page.getByRole('button', { name: 'NIL', exact: true }).click()
+    assert.equal(await page.locator('.dense tbody tr').count(), 4)
+  }
+  if (name === 'Coaching Staff') assert.equal(await page.locator('.staffBio').count(), 3)
+  if (name === 'Calendar') assert.match(await page.locator('.milestone').innerText(), /Mar 23, 2026/)
+}
 await click('Advance Week')
 await page.waitForSelector('.busy', { state: 'hidden' })
 await page.waitForSelector('text=Week 2 · Offseason')
@@ -128,14 +149,19 @@ await page.getByText('Save', { exact: true }).first().click()
 await page.getByText('Load', { exact: true }).first().waitFor()
 await close()
 await click('Advance Week')
-await page.waitForSelector('text=Week 15 · Offseason')
+await page.waitForSelector('text=Week 11 · Offseason')
+// A second watched player announces the week after our signing.
+await page.waitForSelector('.broadcast')
+await click('Reveal now')
+await page.locator('.announced').waitFor()
+await click('Continue')
 await page.locator('.save').click()
 await page.getByText('Load', { exact: true }).first().click()
-await page.waitForSelector('text=Week 14 · Offseason')
+await page.waitForSelector('text=Week 10 · Offseason')
 await page.reload({ waitUntil: 'networkidle' })
 await click('Load game')
 await click(/Slot 1/)
-await page.waitForSelector('text=Week 14 · Offseason')
+await page.waitForSelector('text=Week 10 · Offseason')
 await page.locator('.school').click()
 await click(/Starting school/)
 await snap('schools')

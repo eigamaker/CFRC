@@ -1,3 +1,6 @@
+import { headlines } from './strategy'
+import { Face } from './ui'
+export { Roster } from './Roster'
 import { Coach } from './Coach'
 import { useState, useEffect } from 'react'
 import {
@@ -17,33 +20,11 @@ import {
   UserRound,
 } from 'lucide-react'
 import { Mark, Panel, Stars, Person, Meter, Field, Toggle, useGame, date } from './ui'
-import {
-  standings,
-  locate,
-  margin,
-  spots,
-  money,
-  changeJob,
-  hours,
-  depth,
-  risk,
-  stat,
-  you,
-  type Match,
-} from './engine'
-import {
-  states,
-  schools as S,
-  positions as P,
-  roles,
-  schemes,
-  rules,
-  need,
-  backgrounds,
-} from './schools'
-import { ActButton, Board } from './recruit'
+import { standings, locate, margin, spots, money, changeJob, hours, you, type Match } from './engine'
+import { states, schools as S, positions as P, roles, rules, backgrounds } from './schools'
+import { Board } from './recruit'
 export function Messages({ compact = false, news = false, events = false }) {
-  const { t, g, story, go, save } = useGame(),
+  const { t, g, story, go, save, ja } = useGame(),
     list = events ? g.history : news ? g.news : g.mail
   return (
     <Panel
@@ -92,7 +73,7 @@ export function Messages({ compact = false, news = false, events = false }) {
                 {t(...e.title)}
               </b>
               <small>
-                {!compact ? e.year + ' · W' + e.week + '  /  ' : ''}
+                {!compact ? date(e, ja) + '  /  ' : ''}
                 {t(...e.body)}
               </small>
             </span>
@@ -109,19 +90,19 @@ export function Messages({ compact = false, news = false, events = false }) {
   )
 }
 export function Resources() {
-  const { g, t, go } = useGame(),
+  const { g, t, go, ja } = useGame(),
     team = you(g)
   return (
     <section className="panel resources">
       <header>
         <h2>{t('Weekly Resources', '今週のリソース')}</h2>
-        <span className="week">W{String(g.week).padStart(2, '0')}</span>
+        <span className="week">{date(g, ja, undefined, true)}</span>
       </header>
       {(
         [
           [Clock3, t('Recruiting hours', '活動時間'), g.hours, g.day ? 8 : hours(g), 'board'],
           [Wallet, t('NIL budget', 'NIL予算'), margin(g), team.nil, 'money'],
-          [UsersRound, t('Roster spots', '補強枠'), team.count, spots(g) + team.count, 'roster'],
+          [UsersRound, t('Roster', '在籍'), team.players.length, rules.limit, 'roster'],
         ] as const
       ).map(([Icon, label, n, total, page], i) => (
         <button className={'resource r' + i} key={label} onClick={() => go(page)}>
@@ -134,15 +115,24 @@ export function Resources() {
             </span>
           </div>
           <Meter n={(100 * n) / (total || 1)} />
+          {i === 2 && (
+            <small className="openRoom">
+              {rules.limit - team.players.length} {t('open now', '空き')} · {g.year + 1} · {spots(g)}{' '}
+              {t('open', '空き')}
+            </small>
+          )}
         </button>
       ))}
     </section>
   )
 }
 export function Office() {
-  const { t, g, profile, go } = useGame(),
+  const { t, g, profile, go, ja } = useGame(),
     [slide, set] = useState(0)
-  const p = g.pool[[0, 4, 1][slide]]
+  const seasonalOffset = g.week >= 27 ? 1 : 0
+  const p = headlines(g)[Math.max(0, slide - seasonalOffset)]
+  const decided = p.chosen >= 0
+  const imminent = !decided && p.due > g.week && p.due <= g.week + 2
   const seasonal = g.week >= 27
   const latest = g.games.filter((m) => [m.a, m.b].includes(g.me) && m.home >= 0).at(-1)
   const market = g.week >= 45,
@@ -153,7 +143,9 @@ export function Office() {
         {seasonal && slide === 0 ? (
           <>
             <div
-              className={'picture ' + (signing ? 'tile signing' : market ? 'scene transfer' : 'scene gameday')}
+              className={
+                'picture ' + (signing ? 'tile signing' : market ? 'scene transfer' : 'scene gameday')
+              }
             />
             <div className="shade" />
             <div className="heroText">
@@ -196,11 +188,18 @@ export function Office() {
           </>
         ) : (
           <>
-            <div key={slide} className={'picture ' + ['qb', 'tile catch', 'tile linePlay'][slide]} />
-            <div className="shade" />
+            <div key={p.id} className="picture nationalArt">
+              <span>#{p.rank}</span>
+              <Face n={p.face} id={p.id} size={280} />
+            </div>
             <div className="heroText" key={'txt' + slide}>
               <div className="kicker">
-                <span /> {t('Recruit Spotlight', '注目の候補選手')}
+                <span />{' '}
+                {decided
+                  ? t('Commitment news', '内定ニュース')
+                  : imminent
+                    ? t('Decision watch', '発表直前')
+                    : t('National spotlight', '全米注目選手')}
               </div>
               <h1>{p.name}</h1>
               <div className="meta">
@@ -211,6 +210,13 @@ export function Office() {
                 <MapPin size={14} />
                 {p.state}
                 <i />#{p.rank} {t('National', '全米')}
+              </div>
+              <div className="headlineSub">
+                {decided
+                  ? t('Committed to ', '内定先 · ') + S[p.chosen].name
+                  : p.due > g.week
+                    ? t('Decision · ', '発表予定 · ') + date(g, ja, p.due)
+                    : t('Unsigned', '未契約')}
               </div>
               <button className="btn gold" onClick={() => profile(p.id)}>
                 {t('View profile', '選手詳細')}
@@ -265,176 +271,82 @@ export function Office() {
   )
 }
 export function Calendar() {
-  const { g, t } = useGame()
-  const events = [
+  const { g, t, ja } = useGame()
+  const events: [number, string, string][] = [
     [1, 'Class reveal', '新年度'],
+    [8, 'Evaluation begins', '評価開始'],
     [11, 'Pro draft', 'プロドラフト'],
     [17, 'Official visits', '公式訪問'],
     [20, 'Summer camp', 'キャンプ'],
     [22, 'Dead period', '接触禁止'],
+    [26, 'Contact resumes', '接触再開'],
     [27, 'Season opener', 'シーズン開幕'],
     [40, 'Promise review', '約束を評価'],
+    [41, 'Last official visits', '最終公式訪問'],
     [42, 'Conference finals', '地区決勝'],
     [43, 'Job market', '転職市場'],
     [44, 'Signing Day', 'サイン日'],
     [45, 'Retention & playoffs', '引き留め・プレーオフ'],
+    [48, 'Last renewals', '契約更新期限'],
     [49, 'Transfer portal', '移籍市場'],
+    [50, 'Portal closed', '移籍終了'],
     [51, 'Championship', '全米決勝'],
   ]
-  return (
-    <Panel title={g.year + ' / ' + t('Season calendar', '年間予定')}>
-      <div className="scene campus" />
-      <div className="pad">
-        {events.map(([w, a, b]) => (
-          <div key={w} className="line">
-            <b>
-              W{w} · {date(g, false, +w)}
-            </b>
-            <span>{t(String(a), String(b))}</span>
-            <span className="pill">
-              {+w === g.week ? t('Now', '現在') : +w > g.week ? rules.contact(+w) : '✓'}
-            </span>
-          </div>
-        ))}
+  const next = events.find(([w]) => w > g.week)
+  const [w, en, jp] = next || events[0]
+  const upcoming = events.filter(([w]) => w >= g.week)
+  const past = events.filter(([w]) => w < g.week)
+  const lines = (list: typeof events) =>
+    list.map(([w, a, b]) => (
+      <div key={w} className={'calendarRow ' + (w === g.week ? 'picked' : '')}>
+        <b>
+          {date(g, ja, w)}
+          {w === 49 && ' – ' + date(g, ja, w, true, 10)}
+        </b>
+        <span>{t(a, b)}</span>
+        <small>
+          {w === g.week
+            ? t('Now', '現在')
+            : w < g.week
+              ? '✓'
+              : t(
+                  rules.contact(w),
+                  { Contact: '接触', Dead: '禁止', Quiet: '静穏', Evaluation: '評価' }[rules.contact(w)],
+                )}
+        </small>
       </div>
-    </Panel>
-  )
-}
-export function Roster({ moneyPage = false }) {
-  const { g, t } = useGame(),
-    team = you(g)
-  const [view, set] = useState(0)
-  const arr = P.flatMap((_, i) => depth(team, i))
+    ))
   return (
     <div className="stack">
-      {moneyPage && (
-        <Panel title={t('Roster budget · projected', 'ロースター予算見込み')}>
-          <div className="pad">
-            <h1>{money(margin(g))}</h1>
-            <Meter n={100 * (1 - margin(g) / team.nil)} />
-            {[
-              [t('Total', '総額'), team.nil],
-              [t('Returning players', '在学生'), team.used],
-              [t('Verbal commitments', '内定者'), team.cost],
-              [t('Booster support', '追加寄付'), g.boost],
-              [t('Travel remaining', '出張経費残額'), g.expenses],
-            ].map(([s, v]) => (
-              <div key={s} className="line">
-                {s}
-                <b>{money(+v)}</b>
-              </div>
-            ))}
-            <p>
-              {t('Booster priority', '寄付者の希望')} · {locate(g, g.demand)?.name} (+10%)
-            </p>
-          </div>
-        </Panel>
-      )}
-      <Panel title={moneyPage ? t('Annual contracts', '年額契約') : t('Depth chart', '戦力表')}>
-        <div className="row pad">
-          <Toggle on={!view} click={() => set(0)}>
-            {t('Current', '現在')}
-          </Toggle>
-          <Toggle on={!!view} click={() => set(1)}>
-            {t('Four-year outlook', '4年の見通し')}
-          </Toggle>
-          HC · {team.coach} / {schemes[team.scheme]}
+      <section className="briefBanner milestone">
+        <div>
+          <small>{t('Today', '現在')}</small>
+          <h2>{date(g, ja)}</h2>
         </div>
-        <div className="scroll">
-          {view ? (
-            <table>
-              <thead>
-                <tr>
-                  <th>POS</th>
-                  <th>{t('Target', '目標')}</th>
-                  {[0, 1, 2, 3].map((n) => (
-                    <th key={n}>{g.year + n}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {P.map((pos, i) => (
-                  <tr key={pos}>
-                    <td>{pos}</td>
-                    <td>{need[i]}</td>
-                    {[0, 1, 2, 3].map((n) => {
-                      const vals = arr
-                        .filter((p) => p.pos === i && p.year + n <= 4)
-                        .concat(
-                          n
-                            ? g.pool.filter((p) => p.chosen === g.me && p.pos === i && p.year + n <= 4)
-                            : [],
-                        )
-                      return (
-                        <td key={n}>
-                          <b className={vals.length < need[i] ? 'down' : ''}>
-                            {moneyPage ? money(vals.reduce((s, p) => s + p.nil, 0)) : vals.length}
-                          </b>
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    'POS',
-                    t('Player', '選手'),
-                    'OVR',
-                    'GP',
-                    'GS',
-                    t('Stats', '成績'),
-                    'NIL',
-                    t('Risk', '移籍リスク'),
-                    '',
-                  ].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {arr.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      {P[p.pos]}
-                      {depth(team, p.pos).indexOf(p) + 1}
-                    </td>
-                    <td>
-                      <Person
-                        small
-                        p={p}
-                        sub={
-                          ['', 'FR', 'SO', 'JR', 'SR'][p.year] +
-                          (p.red ? ' · RS' : '') +
-                          (p.injury ? ' · OUT' : '')
-                        }
-                      />
-                    </td>
-                    <td>{p.talent}</td>
-                    <td>{p.games}</td>
-                    <td>{p.starts}</td>
-                    <td>
-                      {p.stats} {stat(p.pos)}
-                    </td>
-                    <td>{money(p.nil)}</td>
-                    <td>{p.year === 4 ? '—' : risk(p) + '%'}</td>
-                    <td>{p.retained ? '✓' : <ActButton a="retain" p={p} />}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+        <ArrowRight size={20} />
+        <div>
+          <small>{t('Next milestone', '次のイベント')}</small>
+          <h2>
+            {date(next ? g : { ...g, year: g.year + 1 }, ja, w)} · {t(en, jp)}
+          </h2>
         </div>
+      </section>
+      <Panel title={g.year + ' / ' + t('Season calendar', '年間予定')}>
+        {lines(upcoming)}
+        {!!past.length && (
+          <details className="past">
+            <summary>
+              {t('Past events', '終了したイベント')} · {past.length}
+            </summary>
+            {lines(past)}
+          </details>
+        )}
       </Panel>
     </div>
   )
 }
 export function Games() {
-  const { g, t } = useGame(),
+  const { g, t, ja } = useGame(),
     [m, set] = useState<Match>(),
     [live, watch] = useState(false),
     [step, tick] = useState(0)
@@ -454,8 +366,7 @@ export function Games() {
 
   return (
     <Panel title={t('Schedule', '試合日程') + ' · ' + team.wins + '–' + team.loss}>
-      <div className="scene gameday" />
-      <div className="pad">
+      <div className="schedule">
         {matches.map((m) => (
           <button
             key={m.week}
@@ -468,7 +379,7 @@ export function Games() {
               tick(0)
             }}
           >
-            <b>W{m.week}</b>
+            <b>{date(g, ja, m.week, true)}</b>
             <span>
               {S[m.a].name} vs {S[m.b].name}
             </span>
@@ -622,7 +533,7 @@ export function World() {
   )
 }
 export function Career() {
-  const { g, t, save, open } = useGame()
+  const { g, t, save, open, ja } = useGame()
   return (
     <div className="stack">
       <Panel
@@ -712,7 +623,7 @@ export function Career() {
                   </button>
                 </div>
               ))
-            : t('The coaching carousel begins in week 43.', '第43週からコーチ人事が始まります。')}
+            : t('Job market opens · ', 'コーチ人事開始 · ') + date(g, ja, 43)}
         </div>
       </Panel>
     </div>

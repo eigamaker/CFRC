@@ -1,0 +1,527 @@
+/* National stories use the same generated portrait as the player file. */
+.nationalArt {
+  background:
+    radial-gradient(circle at 77% 50%, #fbd443 0 18%, transparent 18.2%),
+    linear-gradient(
+      116deg,
+      transparent 55%,
+      #f8c02a 55% 56%,
+      transparent 56% 57%,
+      #19845e 57% 80%,
+      #10503e 80%
+    ),
+    linear-gradient(110deg, #061e19, #0b503b);
+  overflow: hidden;
+}
+.nationalArt:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(#fff4 1px, transparent 1px);
+  background-size: 5px 5px;
+  mask-image: linear-gradient(90deg, transparent 14%, black);
+}
+.nationalArt .face {
+  position: absolute;
+  right: 0;
+  bottom: -2%;
+  height: 101%;
+  width: 46%;
+  background: none !important;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(5px 6px 0 #092b25a6);
+}
+.nationalArt .face > path {
+  display: none;
+}
+.nationalArt span {
+  position: absolute;
+  top: -12%;
+  right: 1%;
+  font: italic 800 clamp(125px, 15vw, 245px)/1 var(--display);
+  color: #fff2;
+}
+.nationalArt + .heroText {
+  width: 59%;
+  margin-bottom: 16px;
+}
+.nationalArt + .heroText h1 {
+  font-size: clamp(36px, 3.7vw, 64px);
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.headlineSub {
+  margin-top: 10px;
+  color: #daeee5;
+  font-size: 13px;
+  font-weight: 600;
+}
+.nationalArt + .heroText .btn {
+  margin-top: 16px;
+}
+.openRoom {
+  display: block;
+  text-align: right;
+  margin-top: 6px;
+  color: #526b62;
+  font-size: 11px;
+}
+@media (min-width: 1161px) {
+  nav .navitem {
+    height: clamp(28px, calc((100dvh - 298px) / 18), 45px);
+    margin-bottom: 1px;
+  }
+  nav .group {
+    margin-block: 11px 6px;
+  }
+  nav {
+    padding-bottom: 6px;
+  }
+}
+.needs,
+.staffCard,
+.budgetBar,
+.rosterCounts,
+.room {
+  padding: 15px 18px;
+}
+.needs {
+  margin-bottom: 14px;
+  padding-block: 12px;
+}
+.briefLine,
+.staffBio,
+.rosterCounts,
+.rosterTools,
+.budgetBar,
+.briefBanner,
+.staffStats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.briefLine,
+.rosterCounts,
+.hint,
+.pipelineBody,
+.staffCard,
+.rosterPage {
+  font-size: 13px;
+}
+.briefLine > span,
+.rosterCounts span,
+.hint,
+.rosterPage > small,
+.staffCard p,
+.pipelineBody p {
+  color: var(--sub);
+}
+.needGrid {
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.needGrid button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  border-radius: 6px;
+  background: #f3f5f4;
+  color: #687570;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.needGrid b {
+  font-size: 14px;
+}
+.needGrid .needed {
+  background: #e2f2e9;
+  color: #0b6046;
+}
+.needGrid button:hover,
+.roomPlayer:hover,
+.picked {
+  background: #fff5cd;
+}
+.fitMark,
+.staffRole {
+  color: var(--green);
+  font-weight: 750;
+}
+.staffGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+.staffCard {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.staffCard .btn,
+.staffCard > .link {
+  align-self: flex-start;
+  margin-top: auto;
+}
+.staffCard .meter {
+  margin: -6px 0 6px;
+}
+.staffBio {
+  justify-content: flex-start;
+}
+.staffCard h2 {
+  font-size: 25px;
+}
+.staffRole {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+}
+.staffCard p,
+.pipelineBody p {
+  margin: 0;
+  line-height: 1.55;
+}
+.staffStats {
+  background: #f1f6f3;
+  border-radius: 8px;
+  padding: 12px;
+  gap: 8px;
+  font-size: 12px;
+}
+.staffStats > div {
+  flex: 1;
+}
+.staffStats strong {
+  display: block;
+  font: 700 27px var(--display);
+}
+.staffStats small,
+.budgetBar small,
+.room h2 small {
+  color: #597268;
+  font:
+    600 11px 'Inter Variable',
+    sans-serif;
+}
+.hint {
+  margin: 13px 20px;
+}
+.dense td,
+.dense th {
+  padding: 9px 12px;
+}
+.dense tr:hover td {
+  background: #f4f8f5;
+}
+.rosterPage {
+  display: grid;
+  gap: 14px;
+}
+.rosterTools,
+.rosterCounts,
+.budgetBar,
+.briefBanner {
+  flex-wrap: wrap;
+}
+.rosterCounts {
+  padding-block: 14px;
+}
+.rosterTools {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.rosterTools select:first-of-type {
+  margin-left: auto;
+}
+.rosterTools select {
+  font-size: 12px;
+}
+.rosterPage > small {
+  font-size: 12px;
+}
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 13px;
+  align-items: start;
+}
+.room {
+  padding: 13px 15px 10px;
+}
+.room h2 {
+  font-size: 23px;
+}
+.room .briefLine {
+  margin-bottom: 10px;
+}
+.roomPlayer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px 28px 60px 19px;
+  align-items: center;
+  gap: 3px;
+  text-align: right;
+  border-top: 1px solid #e7ece9;
+  width: 100%;
+  font-size: 12px;
+  padding: 7px 0;
+  font-variant-numeric: tabular-nums;
+}
+.roomPlayer span:first-child {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-align: left;
+  font-weight: 580;
+}
+.roomPlayer span:last-of-type,
+.roomPlayer b {
+  color: #5b7168;
+}
+.roomPlayer .senior,
+.roomPlayer i {
+  color: #a25704;
+}
+.roomPlayer i {
+  font-size: 9px;
+  font-style: normal;
+}
+.budgetBar {
+  gap: 18px;
+}
+.budgetBar > div:first-child {
+  min-width: 170px;
+}
+.budgetBar h2 {
+  font-size: 24px;
+}
+.budgetBar .meter {
+  margin-top: 5px;
+}
+.budgetBar button {
+  text-align: left;
+  background: #e6f2ec;
+  color: var(--green);
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+.briefBanner {
+  background: linear-gradient(110deg, #092f26 0%, #0b4938 100%);
+  padding: 20px 24px;
+  border-radius: 12px;
+  color: #fff;
+}
+.briefBanner small {
+  color: #ffda3a;
+  letter-spacing: 1.25px;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.briefBanner h2 {
+  margin-top: 4px;
+  font-size: 26px;
+}
+.milestone {
+  justify-content: flex-start;
+  gap: 6%;
+}
+.calendarRow,
+.schedule .choice {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(190px, 27%) 1fr auto;
+  padding: 13px 20px;
+  font-size: 13px;
+  border-bottom: 1px solid #e7ece9;
+  gap: 10px;
+}
+.calendarRow small {
+  color: #46675b;
+}
+.past summary {
+  cursor: pointer;
+  padding: 14px 20px;
+  color: var(--green);
+  font-weight: 600;
+}
+.schedule .choice {
+  grid-template-columns: 17% 1fr auto;
+}
+.schedule .choice:disabled {
+  opacity: 1;
+  color: #486257;
+}
+.mapSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 31%);
+  gap: 16px;
+  align-items: start;
+}
+.pipelineBody {
+  padding: 4px 18px 16px;
+}
+.pipelineBody .line {
+  padding-block: 8px;
+}
+.pipelineBody .btn {
+  margin: 12px 0;
+}
+.mapSplit .dense td,
+.mapSplit .dense th {
+  padding: 8px;
+}
+.mapSplit .dense tr {
+  cursor: pointer;
+}
+@media (max-width: 1250px) {
+  .needGrid button {
+    padding-inline: 6px;
+  }
+  .staffCard {
+    padding: 15px;
+  }
+}
+@media (max-width: 1000px) {
+  .needGrid {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .rosterTools select:first-of-type {
+    margin-left: 0;
+  }
+  .mapSplit {
+    grid-template-columns: 1fr;
+  }
+  .mapSplit > .stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+@media (max-width: 820px) {
+  .staffGrid {
+    grid-template-columns: 1fr;
+  }
+  .budgetBar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .staffStats {
+    gap: 16px;
+  }
+}
+@media (max-width: 650px) {
+  .budgetBar,
+  .rooms {
+    gap: 10px;
+  }
+  .budgetBar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .budgetBar > div:first-child {
+    min-width: 0;
+  }
+  .budgetBar button {
+    padding: 8px;
+  }
+  .budgetBar h2 {
+    font-size: 21px;
+  }
+  .mapSplit > .stack {
+    grid-template-columns: 1fr;
+  }
+  .calendarRow,
+  .schedule .choice {
+    grid-template-columns: 32% 1fr auto;
+    gap: 5px;
+    font-size: 12px;
+    padding: 11px;
+  }
+  .briefBanner {
+    padding: 16px;
+  }
+  .milestone {
+    display: grid;
+    gap: 10px;
+  }
+  .milestone svg {
+    display: none;
+  }
+  .briefBanner h2 {
+    font-size: 22px;
+  }
+  .needs {
+    padding: 10px;
+  }
+  .needs .briefLine {
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .needGrid {
+    gap: 4px;
+  }
+  .needGrid button {
+    flex-direction: column;
+    font-size: 10px;
+    padding: 4px;
+  }
+  .needGrid b {
+    font-size: 12px;
+  }
+  .nationalArt + .heroText {
+    width: 72%;
+    margin-bottom: 25px;
+  }
+  .nationalArt + .heroText h1 {
+    font-size: clamp(28px, 7.5vw, 38px);
+    max-width: 90%;
+    margin: 8px 0;
+  }
+  .nationalArt + .heroText .kicker {
+    font-size: 9px;
+    letter-spacing: 1.2px;
+  }
+  .nationalArt + .heroText .meta {
+    gap: 5px;
+    font-size: 10px;
+    flex-wrap: wrap;
+  }
+  .nationalArt + .heroText .btn {
+    margin-top: 10px;
+  }
+  .headlineSub {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+  .nationalArt .face {
+    right: -5%;
+    width: 47%;
+    height: auto;
+    bottom: 15%;
+  }
+  .nationalArt {
+    background: linear-gradient(116deg, #082c23 62%, #0c624b 62% 78%, #f6be2f 78%);
+  }
+  .nationalArt span {
+    font-size: 98px;
+  }
+}
+@media (max-width: 740px) {
+  .filters select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+  .filters .query {
+    flex-basis: 100%;
+  }
+  .nationalArt .face {
+    bottom: 0;
+  }
+}

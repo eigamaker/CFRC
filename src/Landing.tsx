@@ -1,3 +1,4 @@
+import { date } from './dates'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { get } from 'idb-keyval'
 import {
@@ -208,10 +209,10 @@ function CoachEditor({
         )
       })}
       <div className="styleExtras">
-        {(['glasses', 'beard', 'headset'] as const).map((k, i) => (
+        {(['glasses', 'beard'] as const).map((k, i) => (
           <button key={k} aria-pressed={draft[k]} onClick={() => set({ ...draft, [k]: !draft[k] })}>
             {draft[k] && <Check size={14} />}
-            {t(['Glasses', 'Beard', 'Headset'][i], ['眼鏡', 'ひげ', 'ヘッドセット'][i])}
+            {t(['Glasses', 'Beard'][i], ['眼鏡', 'ひげ'][i])}
           </button>
         ))}
       </div>
@@ -263,7 +264,7 @@ function LoadGame({ t, load }: { t: Translate; load: (g: Game) => void }) {
             {i + 1} · {valid(game) ? game.name : t('Empty', '空き')}
             {valid(game) && (
               <small>
-                {schools[game.me].name} · {game.year} · W{game.week}
+                {schools[game.me].name} · {date(game, t('en', 'ja') === 'ja')}
               </small>
             )}
           </span>
@@ -320,8 +321,8 @@ function Guide({ t }: { t: Translate }) {
       <h3>{t('Get the signature', 'サインまで追いかける')}</h3>
       <p>
         {t(
-          'Keep in touch until signing day in week 44. Your coaches run the games. You manage recruiting, the transfer portal and the next class.',
-          '第44週のサイン日まで連絡を続けましょう。試合はコーチに任せ、移籍市場と翌年の補強に集中できます。',
+          'Keep in touch until signing day. Your coaches run the games. You manage recruiting, the transfer portal and the next class.',
+          'サイン日まで連絡を続けましょう。試合はコーチに任せ、移籍市場と翌年の補強に集中できます。',
         )}
       </p>
     </div>
@@ -566,9 +567,7 @@ export function Landing({
                     <h2>{saved.name}</h2>
                     <span>
                       <Mark i={saved.me} />
-                      {schools[saved.me].name} · {saved.year} · {t('Week ', '第')}
-                      {saved.week}
-                      {ja && '週'}
+                      {schools[saved.me].name} · {date(saved, ja)}
                     </span>
                   </div>
                   <button className="launchCTA" onClick={() => play(saved, false)}>

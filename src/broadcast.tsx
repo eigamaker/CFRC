@@ -1,3 +1,4 @@
+import { date } from './dates'
 import { ChevronRight, Trophy, RotateCcw } from 'lucide-react'
 import { memo, useEffect, useState } from 'react'
 import { appearance, Head, ink, Jersey, type Expression, type Look } from './character'
@@ -509,9 +510,8 @@ export function EventView({ e }: { e: Story }) {
             <div className="postponed">
               <b>{t('OFF AIR', '中継中断')}</b>
               <span>
-                {t('BACK IN W', '再発表 第')}
-                {e.week + 1}
-                {ja && '週'}
+                {t('BACK ON ', '再発表 ')}
+                {date(e, ja, e.week + 1, true)}
               </span>
             </div>
           )}

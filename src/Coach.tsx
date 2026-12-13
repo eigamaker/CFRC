@@ -8,12 +8,12 @@ export const starter: CoachStyle = {
   dye: 1,
   glasses: false,
   beard: true,
-  headset: true,
+  headset: false,
 }
 
 export function Coach({ game, size }: { game: Game; size: number }) {
   return game.avatar ? (
-    <Portrait style={game.avatar} team={game.me} size={size} />
+    <Portrait style={{ ...game.avatar, headset: false }} team={game.me} size={size} />
   ) : (
     <Face n={8 + game.bg} adult size={size} />
   )
