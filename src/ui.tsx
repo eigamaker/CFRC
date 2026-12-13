@@ -32,6 +32,7 @@ export type Page =
   | 'stats'
   | 'draft'
 export type View =
+  | 'names'
   | 'recap'
   | 'profile'
   | 'offer'
@@ -100,15 +101,14 @@ export function Mark({ i, big = false }: { i: number; big?: boolean }) {
   return (
     <span
       className={'mark ' + (big ? 'large' : '')}
-      style={{ backgroundColor: colors(i)[0], color: colors(i)[1] }}
+      title={S[i].name}
+      style={{
+        backgroundColor: colors(i)[0],
+        color: colors(i)[1],
+        fontSize: S[i].abbr.length > 3 ? (big ? 16 : 11) : undefined,
+      }}
     >
-      {i === 0 ? (
-        <svg viewBox="0 0 50 42" width="100%" fill="currentColor">
-          <path d="M2 33L18 7h31L29 33h-8l16-20H21L10 33zm13 0 10-16h5L19 33zM1 13h10l-4 6H0zm1 9h4l-4 7z" />
-        </svg>
-      ) : (
-        S[i].abbr
-      )}
+      {S[i].abbr}
     </span>
   )
 }

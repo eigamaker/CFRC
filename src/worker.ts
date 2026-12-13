@@ -1,6 +1,8 @@
+import { installNames, type Label } from './names'
 import { advance, type Game } from './engine'
-self.onmessage = ({ data }: { data: { g: Game; n: number } }) => {
+self.onmessage = ({ data }: { data: { g: Game; n: number; names: Label[] } }) => {
   const { g, n } = data
+  installNames(data.names)
   for (let i = 0; i < n; i++) {
     advance(g)
     if (

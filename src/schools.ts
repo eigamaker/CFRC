@@ -1,41 +1,167 @@
-// Simulation pack. Ratings and annual football budgets are tuning parameters, not financial reports.
-const pack: Record<string, string> = {
-  'Big Ten':
-    'Oregon:OR:97|Ohio State:OH:98|Michigan:MI:94|Penn State:PA:92|USC:CA:89|Washington:WA:86|Indiana:IN:92|Iowa:IA:81|Illinois:IL:79|Maryland:MD:72|Michigan State:MI:77|Minnesota:MN:78|Nebraska:NE:83|Northwestern:IL:68|Purdue:IN:68|Rutgers:NJ:74|UCLA:CA:78|Wisconsin:WI:82',
-  SEC: 'Texas:TX:98|Alabama:AL:96|Georgia:GA:98|LSU:LA:94|Tennessee:TN:89|Texas A&M:TX:94|Arkansas:AR:77|Auburn:AL:84|Florida:FL:86|Kentucky:KY:75|Mississippi State:MS:72|Missouri:MO:83|Oklahoma:OK:89|Ole Miss:MS:91|South Carolina:SC:82|Vanderbilt:TN:78',
-  ACC: 'Boston College:MA:66|California:CA:74|Clemson:SC:90|Duke:NC:78|Florida State:FL:86|Georgia Tech:GA:82|Louisville:KY:83|Miami:FL:94|NC State:NC:80|North Carolina:NC:79|Pittsburgh:PA:80|SMU:TX:84|Stanford:CA:74|Syracuse:NY:73|Virginia:VA:78|Virginia Tech:VA:79|Wake Forest:NC:70',
-  'Big 12':
-    'Arizona:AZ:76|Arizona State:AZ:83|Baylor:TX:80|BYU:UT:87|Cincinnati:OH:74|Colorado:CO:79|Houston:TX:77|Iowa State:IA:82|Kansas:KS:76|Kansas State:KS:82|Oklahoma State:OK:78|TCU:TX:82|Texas Tech:TX:92|UCF:FL:73|Utah:UT:85|West Virginia:WV:76',
-  Independent: 'Notre Dame:IN:95|UConn:CT:60',
-  'Pac-12':
-    'Oregon State:OR:67|Washington State:WA:68|Boise State:ID:76|Colorado State:CO:60|Fresno State:CA:65|San Diego State:CA:66|Utah State:UT:58|Texas State:TX:63',
-  American:
-    'Army:NY:65|Charlotte:NC:48|East Carolina:NC:60|Florida Atlantic:FL:54|Memphis:TN:72|Navy:MD:66|North Texas:TX:65|Rice:TX:54|South Florida:FL:68|Temple:PA:54|Tulane:LA:74|Tulsa:OK:51|UAB:AL:52|UTSA:TX:64',
-  'Sun Belt':
-    'Appalachian State:NC:65|Arkansas State:AR:55|Coastal Carolina:SC:59|Georgia Southern:GA:60|Georgia State:GA:52|James Madison:VA:73|Louisiana:LA:60|Louisiana Tech:LA:55|Marshall:WV:62|Old Dominion:VA:57|South Alabama:AL:56|Southern Miss:MS:54|Troy:AL:62|ULM:LA:44',
-  MAC: 'Akron:OH:42|Ball State:IN:45|Bowling Green:OH:53|Buffalo:NY:55|Central Michigan:MI:52|Eastern Michigan:MI:51|Kent State:OH:40|Miami (OH):OH:60|Ohio:OH:62|Toledo:OH:61|UMass:MA:43|Western Michigan:MI:56|Sacramento State:CA:48',
-  'Mountain West':
-    'Air Force:CO:61|Hawaii:HI:54|Nevada:NV:50|New Mexico:NM:56|San Jose State:CA:55|UNLV:NV:68|Wyoming:WY:52|UTEP:TX:50|Northern Illinois:IL:58|North Dakota State:ND:65',
-  CUSA: 'Delaware:DE:52|FIU:FL:50|Jacksonville State:AL:56|Kennesaw State:GA:52|Liberty:VA:64|Middle Tennessee:TN:48|Missouri State:MO:52|New Mexico State:NM:47|Sam Houston:TX:50|Western Kentucky:KY:62',
-}
-export const schools = Object.entries(pack).flatMap(([conf, s]) =>
-  s.split('|').map((line) => {
-    const [name, state, r] = line.split(':')
-    return {
-      name,
-      state,
-      conf,
-      rating: +r,
-      abbr:
-        name.split(' ').length > 1
-          ? name
-              .split(' ')
-              .map((w) => w[0])
-              .join('')
-          : name.slice(0, 3).toUpperCase(),
-    }
-  }),
-)
+// Stable program IDs and array order are part of the save format.
+// ID, location, fictional name, initials, starting rating, league.
+const pack: [string, string, string, string, number, string][] = [
+  // Great Lakes
+  ['OR01', 'Eugene', 'Cascade Valley', 'CSV', 97, 'Great Lakes'],
+  ['OH01', 'Columbus', 'Olentangy State', 'OLS', 98, 'Great Lakes'],
+  ['MI01', 'Ann Arbor', 'Huron Heights', 'HUH', 94, 'Great Lakes'],
+  ['PA01', 'State College', 'Mount Nittara', 'MNT', 92, 'Great Lakes'],
+  ['CA01', 'Los Angeles', 'Westhaven', 'WHV', 89, 'Great Lakes'],
+  ['WA01', 'Seattle', 'Soundview', 'SDV', 86, 'Great Lakes'],
+  ['IN01', 'Bloomington', 'Limestone Hall', 'LSH', 92, 'Great Lakes'],
+  ['IA01', 'Iowa City', 'Prairie Bend', 'PRB', 81, 'Great Lakes'],
+  ['IL01', 'Champaign', 'Twin Fields', 'TWF', 79, 'Great Lakes'],
+  ['MD01', 'College Park', 'Capital Grove', 'CPG', 72, 'Great Lakes'],
+  ['MI02', 'East Lansing', 'Spartan Ridge', 'SPR', 77, 'Great Lakes'],
+  ['MN01', 'Minneapolis', 'North Star Tech', 'NST', 78, 'Great Lakes'],
+  ['NE01', 'Lincoln', 'Platte Valley', 'PLV', 83, 'Great Lakes'],
+  ['IL02', 'Evanston', 'Sheridan Shore', 'SHS', 68, 'Great Lakes'],
+  ['IN02', 'West Lafayette', 'Wabash Tech', 'WBT', 68, 'Great Lakes'],
+  ['NJ01', 'Piscataway', 'Raritan Hall', 'RAR', 74, 'Great Lakes'],
+  ['CA02', 'Los Angeles', 'Palisade Coast', 'PLC', 78, 'Great Lakes'],
+  ['WI01', 'Madison', 'Four Lakes', 'FLK', 82, 'Great Lakes'],
+  // Southern Crown
+  ['TX01', 'Austin', 'Lone Mesa', 'LMS', 98, 'Southern Crown'],
+  ['AL01', 'Tuscaloosa', 'Redstone State', 'RDS', 96, 'Southern Crown'],
+  ['GA01', 'Athens', 'Oconee Hills', 'OCH', 98, 'Southern Crown'],
+  ['LA01', 'Baton Rouge', 'Bayou Royal', 'BYR', 94, 'Southern Crown'],
+  ['TN01', 'Knoxville', 'Marble Ridge', 'MBR', 89, 'Southern Crown'],
+  ['TX02', 'College Station', 'Brazos Tech', 'BZT', 94, 'Southern Crown'],
+  ['AR01', 'Fayetteville', 'Ozark Crest', 'OZC', 77, 'Southern Crown'],
+  ['AL02', 'Auburn', 'Pine Foundry', 'PNF', 84, 'Southern Crown'],
+  ['FL01', 'Gainesville', 'Sunland State', 'SUN', 86, 'Southern Crown'],
+  ['KY01', 'Lexington', 'Bluegrass Hall', 'BLH', 75, 'Southern Crown'],
+  ['MS01', 'Starkville', 'Black Prairie', 'BPR', 72, 'Southern Crown'],
+  ['MO01', 'Columbia', 'Boone Heights', 'BOH', 83, 'Southern Crown'],
+  ['OK01', 'Norman', 'Redwind', 'RDW', 89, 'Southern Crown'],
+  ['MS02', 'Oxford', 'Magnolia Hill', 'MAG', 91, 'Southern Crown'],
+  ['SC01', 'Columbia', 'Palmetto Union', 'PMU', 82, 'Southern Crown'],
+  ['TN02', 'Nashville', 'Bellefield', 'BLF', 78, 'Southern Crown'],
+  // Eastern Peaks
+  ['MA01', 'Chestnut Hill', 'Beacon Harbor', 'BCH', 66, 'Eastern Peaks'],
+  ['CA03', 'Berkeley', 'Golden Inlet', 'GIN', 74, 'Eastern Peaks'],
+  ['SC02', 'Clemson', 'Lake Hartwell', 'LHW', 90, 'Eastern Peaks'],
+  ['NC01', 'Durham', 'Kingsford', 'KFD', 78, 'Eastern Peaks'],
+  ['FL02', 'Tallahassee', 'Longleaf State', 'LLS', 86, 'Eastern Peaks'],
+  ['GA02', 'Atlanta', 'Midtown Tech', 'MDT', 82, 'Eastern Peaks'],
+  ['KY02', 'Louisville', 'Derby City', 'DBC', 83, 'Eastern Peaks'],
+  ['FL03', 'Coral Gables', 'Coral Sound', 'CRS', 94, 'Eastern Peaks'],
+  ['NC02', 'Raleigh', 'Oak City Tech', 'OCT', 80, 'Eastern Peaks'],
+  ['NC03', 'Chapel Hill', 'Carolina Vale', 'CLV', 79, 'Eastern Peaks'],
+  ['PA02', 'Pittsburgh', 'Allegheny Steel', 'ALS', 80, 'Eastern Peaks'],
+  ['TX03', 'Dallas', 'Trinity Gate', 'TRG', 84, 'Eastern Peaks'],
+  ['CA04', 'Stanford', 'Redwood Hall', 'RWH', 74, 'Eastern Peaks'],
+  ['NY01', 'Syracuse', 'Salt City', 'SLC', 73, 'Eastern Peaks'],
+  ['VA01', 'Charlottesville', 'Rivanna', 'RIV', 78, 'Eastern Peaks'],
+  ['VA02', 'Blacksburg', 'Blue Ridge Tech', 'BRT', 79, 'Eastern Peaks'],
+  ['NC04', 'Winston-Salem', 'Forsyth Grove', 'FSG', 70, 'Eastern Peaks'],
+  // Heartland
+  ['AZ01', 'Tucson', 'Sonoran Hills', 'SNH', 76, 'Heartland'],
+  ['AZ02', 'Tempe', 'Copper Mesa', 'CPM', 83, 'Heartland'],
+  ['TX04', 'Waco', 'Cottonwood Hall', 'CWH', 80, 'Heartland'],
+  ['UT01', 'Provo', 'Wasatch Peak', 'WSP', 87, 'Heartland'],
+  ['OH02', 'Cincinnati', 'Queen City Union', 'QCU', 74, 'Heartland'],
+  ['CO01', 'Boulder', 'Flatiron State', 'FTS', 79, 'Heartland'],
+  ['TX05', 'Houston', 'Space City Tech', 'SCT', 77, 'Heartland'],
+  ['IA02', 'Ames', 'Prairie Circuit', 'PCR', 82, 'Heartland'],
+  ['KS01', 'Lawrence', 'Kaw Valley', 'KWV', 76, 'Heartland'],
+  ['KS02', 'Manhattan', 'Flint Hills State', 'FHS', 82, 'Heartland'],
+  ['OK02', 'Stillwater', 'Frontier Tech', 'FRT', 78, 'Heartland'],
+  ['TX06', 'Fort Worth', 'West Fork', 'WFK', 82, 'Heartland'],
+  ['TX07', 'Lubbock', 'High Plains Tech', 'HPT', 92, 'Heartland'],
+  ['FL04', 'Orlando', 'Citrus Gate', 'CTG', 73, 'Heartland'],
+  ['UT02', 'Salt Lake City', 'Lakesalt', 'LKS', 85, 'Heartland'],
+  ['WV01', 'Morgantown', 'Monongahela State', 'MGS', 76, 'Heartland'],
+  // Independent
+  ['IN03', 'South Bend', 'St. Alder', 'STA', 95, 'Independent'],
+  ['CT01', 'Storrs', 'Charter Oak State', 'COS', 60, 'Independent'],
+  // Pacific Ridge
+  ['OR02', 'Corvallis', 'Willamette Tech', 'WLT', 67, 'Pacific Ridge'],
+  ['WA02', 'Pullman', 'Palouse State', 'PLS', 68, 'Pacific Ridge'],
+  ['ID01', 'Boise', 'Treasure Peak', 'TRP', 76, 'Pacific Ridge'],
+  ['CO02', 'Fort Collins', 'Cache Ridge', 'CHR', 60, 'Pacific Ridge'],
+  ['CA05', 'Fresno', 'Valley Forge Tech', 'VFT', 65, 'Pacific Ridge'],
+  ['CA06', 'San Diego', 'Harbor Crest', 'HBC', 66, 'Pacific Ridge'],
+  ['UT03', 'Logan', 'Cache Valley', 'CHV', 58, 'Pacific Ridge'],
+  ['TX08', 'San Marcos', 'Springwater State', 'SWS', 63, 'Pacific Ridge'],
+  // Union
+  ['NY02', 'West Point', 'Hudson Citadel', 'HDC', 65, 'Union'],
+  ['NC05', 'Charlotte', 'Crown Junction', 'CRJ', 48, 'Union'],
+  ['NC06', 'Greenville', 'Tidepine', 'TDP', 60, 'Union'],
+  ['FL05', 'Boca Raton', 'Atlantic Palm', 'ATP', 54, 'Union'],
+  ['TN03', 'Memphis', 'Bluff City State', 'BCS', 72, 'Union'],
+  ['MD02', 'Annapolis', 'Severn Fleet', 'SVF', 66, 'Union'],
+  ['TX09', 'Denton', 'Cross Timbers', 'XTM', 65, 'Union'],
+  ['TX10', 'Houston', 'Hermann Hall', 'HRH', 54, 'Union'],
+  ['FL06', 'Tampa', 'Gulf Bay Tech', 'GBT', 68, 'Union'],
+  ['PA03', 'Philadelphia', 'Liberty Bell State', 'LBS', 54, 'Union'],
+  ['LA02', 'New Orleans', 'Crescent Harbor', 'CSH', 74, 'Union'],
+  ['OK03', 'Tulsa', 'Oilfield Union', 'OFU', 51, 'Union'],
+  ['AL03', 'Birmingham', 'Iron Valley', 'IRV', 52, 'Union'],
+  ['TX11', 'San Antonio', 'Mission Trail', 'MST', 64, 'Union'],
+  // Coastal Pines
+  ['NC07', 'Boone', 'Highland Trail', 'HLT', 65, 'Coastal Pines'],
+  ['AR02', 'Jonesboro', 'Crowley Ridge', 'CWR', 55, 'Coastal Pines'],
+  ['SC03', 'Conway', 'Grand Strand', 'GSD', 59, 'Coastal Pines'],
+  ['GA03', 'Statesboro', 'Pine Barrens', 'PNB', 60, 'Coastal Pines'],
+  ['GA04', 'Atlanta', 'Peachtree City', 'PTC', 52, 'Coastal Pines'],
+  ['VA03', 'Harrisonburg', 'Shenandoah Crest', 'SHC', 73, 'Coastal Pines'],
+  ['LA03', 'Lafayette', 'Acadia Fields', 'ACF', 60, 'Coastal Pines'],
+  ['LA04', 'Ruston', 'Delta Pines Tech', 'DPT', 55, 'Coastal Pines'],
+  ['WV02', 'Huntington', 'Riverstone', 'RVS', 62, 'Coastal Pines'],
+  ['VA04', 'Norfolk', 'Tidewater Crown', 'TWC', 57, 'Coastal Pines'],
+  ['AL04', 'Mobile', 'Magnolia Bay', 'MGB', 56, 'Coastal Pines'],
+  ['MS03', 'Hattiesburg', 'Leaf River', 'LFR', 54, 'Coastal Pines'],
+  ['AL05', 'Troy', 'Wiregrass State', 'WGS', 62, 'Coastal Pines'],
+  ['LA05', 'Monroe', 'Ouachita Bend', 'OCB', 44, 'Coastal Pines'],
+  // Inland North
+  ['OH03', 'Akron', 'Summit Works', 'SMW', 42, 'Inland North'],
+  ['IN04', 'Muncie', 'Cardinal Falls', 'CDF', 45, 'Inland North'],
+  ['OH04', 'Bowling Green', 'Black Swamp', 'BSW', 53, 'Inland North'],
+  ['NY03', 'Buffalo', 'Erie Frontier', 'ERF', 55, 'Inland North'],
+  ['MI03', 'Mount Pleasant', 'Chippewa Woods', 'CHW', 52, 'Inland North'],
+  ['MI04', 'Ypsilanti', 'Huron Bend', 'HRB', 51, 'Inland North'],
+  ['OH05', 'Kent', 'Portage State', 'PGS', 40, 'Inland North'],
+  ['OH06', 'Oxford', 'Brickway', 'BRK', 60, 'Inland North'],
+  ['OH07', 'Athens', 'Hocking Hills', 'HOH', 62, 'Inland North'],
+  ['OH08', 'Toledo', 'Glass City', 'GLC', 61, 'Inland North'],
+  ['MA02', 'Amherst', 'Pioneer Hill', 'PNH', 43, 'Inland North'],
+  ['MI05', 'Kalamazoo', 'Kalamazoo West', 'KZW', 56, 'Inland North'],
+  ['CA07', 'Sacramento', 'Gold River State', 'GRS', 48, 'Inland North'],
+  // Summit West
+  ['CO03', 'Colorado Springs', 'Pikes Flight', 'PKF', 61, 'Summit West'],
+  ['HI01', 'Honolulu', 'Pacific Summit', 'PCS', 54, 'Summit West'],
+  ['NV01', 'Reno', 'Silver Basin', 'SLB', 50, 'Summit West'],
+  ['NM01', 'Albuquerque', 'Sandia Crest', 'SAC', 56, 'Summit West'],
+  ['CA08', 'San Jose', 'Orchard Tech', 'ORT', 55, 'Summit West'],
+  ['NV02', 'Las Vegas', 'Neon Valley', 'NEV', 68, 'Summit West'],
+  ['WY01', 'Laramie', 'High Range', 'HRG', 52, 'Summit West'],
+  ['TX12', 'El Paso', 'Sun Pass Tech', 'SPT', 50, 'Summit West'],
+  ['IL03', 'DeKalb', 'Prairie Junction', 'PRJ', 58, 'Summit West'],
+  ['ND01', 'Fargo', 'Red River North', 'RRN', 65, 'Summit West'],
+  // Frontier
+  ['DE01', 'Newark', 'Brandywine State', 'BWS', 52, 'Frontier'],
+  ['FL07', 'Miami', 'Biscayne Tech', 'BCT', 50, 'Frontier'],
+  ['AL06', 'Jacksonville', 'Mount Cheaha', 'MCH', 56, 'Frontier'],
+  ['GA05', 'Kennesaw', 'Stone Summit', 'STS', 52, 'Frontier'],
+  ['VA05', 'Lynchburg', 'Faithbridge', 'FTB', 64, 'Frontier'],
+  ['TN04', 'Murfreesboro', 'Cedar Basin', 'CDB', 48, 'Frontier'],
+  ['MO02', 'Springfield', 'Ozark Gateway', 'OZG', 52, 'Frontier'],
+  ['NM02', 'Las Cruces', 'Mesilla State', 'MES', 47, 'Frontier'],
+  ['TX13', 'Huntsville', 'Pinewoods Union', 'PWU', 50, 'Frontier'],
+  ['KY03', 'Bowling Green', 'Cavern Hill', 'CVH', 62, 'Frontier'],
+]
+export const defaultSchools = pack.map(([id, city, name, abbr, rating, league]) => ({
+  id,
+  city,
+  name,
+  abbr,
+  rating,
+  league,
+  state: id.slice(0, 2),
+  conf: league,
+}))
+export const schools = defaultSchools.map((s) => ({ ...s }))
 export const states =
   'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(
     ' ',

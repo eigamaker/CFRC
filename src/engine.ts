@@ -1633,8 +1633,8 @@ function football(g: Game) {
   }
   if (g.week === 42) {
     const sorted = standings(g)
-    for (const c of new Set(S.map((s) => s.conf)))
-      if (c !== 'Independent') round(sorted.filter((i) => S[i].conf === c).slice(0, 2), 'Conference')
+    for (const c of new Set(S.map((s) => s.league)))
+      if (c !== 'Independent') round(sorted.filter((i) => S[i].league === c).slice(0, 2), 'Conference')
   }
   if (g.week === 45) {
     const top = standings(g).slice(0, 12)

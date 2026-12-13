@@ -33,6 +33,25 @@ const start = async (name) => {
 }
 await click('Start career')
 assert.equal(await page.getByLabel('Coach name').evaluate((input) => input.validity.valueMissing), true)
+await click('School names')
+const uploadNames = (csv) =>
+  page.locator('.namesActions input').setInputFiles({
+    name: 'names.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv),
+  })
+await uploadNames('id,name\nXX99,No such school')
+await page.getByRole('alert').waitFor()
+await uploadNames('id,name\nOR01,Harbor State')
+await page.locator('.nameDiff').waitFor()
+assert.equal(await page.locator('#programName').innerText(), 'Cascade Valley')
+await click('Apply names')
+await page.reload({ waitUntil: 'networkidle' })
+assert.equal(await page.locator('#programName').innerText(), 'Harbor State')
+await click('School names')
+await click('Restore defaults')
+await click('Apply names')
+assert.equal(await page.locator('#programName').innerText(), 'Cascade Valley')
 await click('How to play')
 await page.getByText('Build your board').waitFor()
 await close()
@@ -221,6 +240,12 @@ await page
   .click()
 await click('Send a regional scout')
 await close()
+await click('Settings')
+await click('School names')
+await page.getByLabel('School name OR01', { exact: true }).fill('River Heights')
+await click('Apply names')
+await close()
+assert.equal(await page.locator('.school b').innerText(), 'River Heights')
 await click('Advance options')
 await click('Next key date')
 await page.waitForSelector('.broadcast')
@@ -231,7 +256,26 @@ await click('Reveal now')
 await snap('winner')
 const decision = page.locator('.announced .quote strong')
 const school = await decision.innerText()
-assert.equal(school.toLowerCase(), 'oregon')
+assert.equal(school.toLowerCase(), 'river heights')
+// The simulation worker also uses the edited name in permanent news items.
+await page.waitForFunction(
+  async () => {
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('keyval-store')
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const request = db.transaction('keyval').objectStore('keyval').get('auto')
+    db.close()
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () =>
+        resolve(request.result.history.some((e) => e.title[0].endsWith('→ River Heights')))
+      request.onerror = () => reject(request.error)
+    })
+  },
+  null,
+  { polling: 300 },
+)
 await click('Replay')
 await page.waitForSelector('.studio:not(.announced)')
 await click('Reveal now')
@@ -258,14 +302,14 @@ await page.locator('.school').click()
 await click(/Starting school/)
 await snap('schools')
 assert.equal(await page.locator('.schoolOptions button').count(), 138)
-await page.getByLabel('Conference', { exact: true }).selectOption('SEC')
-await page.getByLabel('Search schools').fill('Alabama')
-await click(/Alabama/)
+await page.getByLabel('Conference', { exact: true }).selectOption('Southern Crown')
+await page.getByLabel('Search schools').fill('Redstone State')
+await click(/Redstone State/)
 await click(/Background/)
 await click(/Negotiator/)
 await start('Jamie Lee')
 await page.waitForSelector('text=Week 1 · Offseason')
-assert.equal(await page.locator('.school b').innerText(), 'Alabama')
+assert.equal(await page.locator('.school b').innerText(), 'Redstone State')
 await click('Career')
 assert.match(await page.locator('.bio').innerText(), /Negotiator/)
 await click('Upgrade evaluation')

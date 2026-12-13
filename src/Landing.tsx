@@ -1,3 +1,4 @@
+import { SchoolEditor } from './SchoolEditor'
 import { date } from './dates'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { get } from 'idb-keyval'
@@ -35,9 +36,9 @@ import { valid } from './save'
 import './landing.css'
 
 type Translate = (en: string, jp: string) => string
-type Modal = 'avatar' | 'team' | 'help' | 'load' | 'advanced' | 'background'
-const conferences = [...new Set(schools.map((s) => s.conf))]
-const programs = schools.map((s, i) => ({ ...s, i })).sort((a, b) => a.name.localeCompare(b.name, 'en'))
+type Modal = 'names' | 'avatar' | 'team' | 'help' | 'load' | 'advanced' | 'background'
+const programs = () =>
+  schools.map((s, i) => ({ ...s, i })).sort((a, b) => a.name.localeCompare(b.name, 'en'))
 const specialties = [Trophy, Users, Film, Handshake, GraduationCap]
 const jpRoles = ['元選手', '高校コーチ', '映像アナリスト', '交渉担当', '大学院生アシスタント']
 const perks = [
@@ -91,10 +92,13 @@ function PopUp({
 function SchoolPicker({ team, pick, t }: { team: number; pick: (i: number) => void; t: Translate }) {
   const [query, search] = useState(''),
     [conference, filter] = useState('')
-  const options = programs.filter(
+  const conferences = [...new Set(schools.map((s) => s.conf))]
+  const options = programs().filter(
     (s) =>
       (!conference || conference === s.conf) &&
-      [s.name, s.abbr, s.state].some((text) => text.toLowerCase().includes(query.trim().toLowerCase())),
+      [s.name, s.abbr, s.state, s.city, s.id].some((text) =>
+        text.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
   )
   return (
     <>
@@ -145,7 +149,7 @@ function SchoolPicker({ team, pick, t }: { team: number; pick: (i: number) => vo
             <span>
               {s.name}
               <small>
-                {s.conf} · {s.state}
+                {s.conf} · {s.city}, {s.state}
               </small>
             </span>
             {s.i === team && <Check size={16} />}
@@ -365,6 +369,7 @@ export function Landing({
       ),
     )
   const titles = {
+    names: t('School names', '学校名の編集'),
     help: t('How to play', '遊び方'),
     load: t('Load game', 'ゲーム読込'),
     avatar: t('Edit appearance', '外見を変更'),
@@ -395,6 +400,10 @@ export function Landing({
             <span>College Football</span>
           </div>
           <div className="launchNav">
+            <button onClick={() => open('names')} title={titles.names} aria-label={titles.names}>
+              <Pencil />
+              {titles.names}
+            </button>
             <button onClick={() => open('help')} title={titles.help} aria-label={titles.help}>
               <BookOpen />
               {titles.help}
@@ -426,8 +435,8 @@ export function Landing({
           </h1>
           <p>
             {t(
-              'Scout 5,000 prospects a year and negotiate NIL deals for one of 138 college football programs.',
-              '全米138校から所属校を選び、5,000人の高校生をスカウト。競合校との争奪戦を制し、常勝チームを築こう。',
+              'Scout 5,000 prospects a year and negotiate NIL deals for one of 138 fictional programs.',
+              '全米の架空の138校から所属校を選び、5,000人の高校生をスカウト。競合校との争奪戦を制し、常勝チームを築こう。',
             )}
           </p>
         </div>
@@ -589,6 +598,7 @@ export function Landing({
       </section>
       {modal && (
         <PopUp title={titles[modal]} close={close} t={t}>
+          {modal === 'names' && <SchoolEditor ja={ja} close={close} />}
           {modal === 'help' && <Guide t={t} />}
           {modal === 'load' && (
             <LoadGame
@@ -657,7 +667,7 @@ export function Landing({
                   <option value="">
                     {t('Starting school', '所属校')} ({school.name})
                   </option>
-                  {programs.map((s) => (
+                  {programs().map((s) => (
                     <option key={s.i} value={s.i}>
                       {s.name}
                     </option>

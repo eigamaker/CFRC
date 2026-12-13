@@ -1,3 +1,5 @@
+import { SchoolEditor } from './SchoolEditor'
+import { loadNames, currentNames } from './names'
 import { summarize } from './weekly'
 import { WeekReport } from './WeekReport'
 import { restoreRecruiting } from './classRatings'
@@ -11,6 +13,7 @@ import { createRoot } from 'react-dom/client'
 import { useState, useEffect, useRef } from 'react'
 import { get, set, keys } from 'idb-keyval'
 import {
+  GraduationCap,
   ChartNoAxesCombined,
   Trophy,
   LayoutDashboard,
@@ -341,7 +344,7 @@ function App({
       work(false)
       show(t('Simulation interrupted. Reload your save.', '進行失敗。セーブを読み込んでください。'))
     }
-    worker.current.postMessage({ g, n })
+    worker.current.postMessage({ g, n, names: currentNames() })
   }
   useEffect(() => {
     function key(k: KeyboardEvent) {
@@ -585,6 +588,10 @@ function App({
         </main>
         {v === 'save' ? (
           <Saves start={start} />
+        ) : v === 'names' ? (
+          <Shell wide cls="namesShell" title={t('School names', '学校名の編集')}>
+            <SchoolEditor ja={ja} close={close} />
+          </Shell>
         ) : v === 'settings' ? (
           <Shell title={t('Settings', '設定')}>
             <div className="pad">
@@ -621,6 +628,9 @@ function App({
               >
                 {t('Instant results', '演出を短縮')}
                 {localStorage.quick ? 'ON' : 'OFF'}
+              </button>
+              <button className="choice" onClick={() => open('names')}>
+                {t('School names', '学校名の編集')} <GraduationCap />
               </button>
               <button className="choice" onClick={() => open('save')}>
                 {t('Save & load', 'セーブ・ロード')} <Save />
@@ -695,6 +705,7 @@ function App({
     </C.Provider>
   )
 }
+loadNames()
 document.addEventListener('pointerdown', soundtrack, { once: true })
 get<Game>('auto')
   .catch(() => null)

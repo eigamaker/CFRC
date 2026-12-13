@@ -1,0 +1,189 @@
+.launchDialog:has(.namesEditor) {
+  width: min(94vw, 900px);
+  background: var(--panel);
+  color: var(--ink);
+}
+.launchDialog:has(.namesEditor) .launchHeading {
+  background: var(--raised);
+}
+.launchDialog:has(.namesEditor) .launchContent,
+.dialog.namesShell .namesEditor {
+  padding: 16px 20px;
+}
+.namesEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.namesEditor p {
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+}
+.namesEditor :is(.namesActions, .namesFilter, .namesBottom) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.namesEditor button,
+.namesEditor .namesFilter label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 6px 12px;
+  background: var(--raised);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.namesEditor button:hover,
+.namesEditor button[aria-pressed='true'] {
+  border-color: var(--green);
+  color: var(--green);
+}
+.namesEditor .namesActions button:nth-child(2),
+.namesEditor .namesApply {
+  background: var(--green);
+  color: #091a18;
+  border-color: transparent;
+}
+.namesEditor .namesActions .namesReset {
+  margin-left: auto;
+  background: none;
+  color: var(--sub);
+}
+.namesEditor .namesFilter label {
+  margin: 0;
+  flex: 1;
+  min-width: 110px;
+  padding-block: 0;
+  color: var(--sub);
+}
+.namesEditor .namesFilter input {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.namesEditor .namesList {
+  overflow: auto;
+  height: clamp(160px, calc(90dvh - 335px), 470px);
+  scrollbar-color: #586779 #111922;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.namesEditor .nameRow {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr 72px 1fr;
+  align-items: center;
+  padding: 8px 12px;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.namesEditor .nameRow > div {
+  min-width: 0;
+}
+.namesEditor .nameRow small {
+  display: block;
+  color: var(--sub);
+  font-size: 11px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.namesEditor .nameRow input {
+  background: #0a111a;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  color: var(--ink);
+  padding: 5px 8px;
+  font: inherit;
+}
+.namesEditor .nameRow input:focus {
+  outline: 2px solid var(--green);
+}
+.namesEditor .nameHead {
+  background: var(--raised);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-size: 10px;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  color: var(--sub);
+}
+.namesEditor .nameDiff {
+  background: var(--tint);
+  border-left: 3px solid var(--green);
+  padding-left: 9px;
+}
+.namesEditor .namesList > p {
+  padding: 18px;
+}
+.namesEditor .namesBottom > div {
+  flex: 1;
+  color: var(--sub);
+  font-size: 12px;
+}
+.namesEditor [role='alert'] {
+  color: #ff9587;
+}
+@media (max-width: 650px) {
+  .launchDialog:has(.namesEditor) .launchContent,
+  .dialog.namesShell .namesEditor {
+    padding: 12px;
+  }
+  .namesEditor button {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .namesEditor .namesActions {
+    gap: 6px;
+  }
+  .namesEditor .namesActions .namesReset {
+    font-size: 11px;
+    padding: 4px;
+    min-height: 28px;
+  }
+  .namesEditor .nameRow {
+    grid-template-columns: 1fr 60px;
+    gap: 6px;
+    padding: 9px 8px;
+  }
+  .namesEditor .nameRow > div:first-child {
+    grid-column: 1/-1;
+    display: flex;
+    justify-content: space-between;
+  }
+  .namesEditor .nameRow > div:last-child {
+    grid-column: 1/-1;
+  }
+  .namesEditor .nameRow > div:last-child:before {
+    content: attr(data-title);
+    color: var(--sub);
+    font-size: 10px;
+  }
+  .namesEditor .nameHead {
+    display: none;
+  }
+  .namesEditor .namesList {
+    height: clamp(152px, calc(90dvh - 420px), 380px);
+  }
+  .namesEditor .namesBottom > div {
+    min-width: 120px;
+  }
+}

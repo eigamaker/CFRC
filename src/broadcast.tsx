@@ -78,7 +78,7 @@ function Cap({ school }: { school: number }) {
         fontSize={schools[school].abbr.length > 2 ? 29 : 34}
         stroke="none"
       >
-        {school === 0 ? 'ORE' : schools[school].abbr}
+        {schools[school].abbr}
       </text>
       <path d="M-56 -15Q0 -23 56 -15L65 -4Q65 4 50 4Q0 -4 -50 4Q-65 4 -65 -4Z" fill={fabric} />
       <path d="M-62 -2Q0 -12 62 -2" stroke={trim} strokeWidth="3" fill="none" />
