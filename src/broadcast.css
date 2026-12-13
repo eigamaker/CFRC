@@ -344,3 +344,51 @@
   flex-wrap: wrap;
   gap: 12px;
 }
+.commitPost {
+  position: absolute;
+  right: 3%;
+  top: 12%;
+  width: 29%;
+  padding: 2.1%;
+  border: 1px solid #557087;
+  background: #101827;
+  color: #fff;
+  box-shadow: 0 16px 35px #03152988;
+  border-radius: 12px;
+  font-size: clamp(8px, 1.25vw, 14px);
+  transform: rotate(4deg);
+  z-index: 3;
+}
+.commitPost div {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.commitPost strong {
+  display: block;
+  font: italic 800 clamp(12px, 2.4vw, 30px)/1 var(--display);
+  margin: 9% 0 5%;
+  color: #58eec1;
+}
+.commitPost span {
+  display: block;
+  font-weight: 800;
+  border-left: 5px solid;
+  padding-left: 6px;
+  margin-bottom: 8%;
+}
+.commitPost small {
+  color: #a4bbcd;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .commitPost {
+    animation: postPop 0.42s cubic-bezier(0.15, 1.5, 0.45, 1);
+  }
+  @keyframes postPop {
+    from {
+      opacity: 0;
+      transform: translateY(70%) rotate(-8deg) scale(0.4);
+    }
+  }
+}

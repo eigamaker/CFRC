@@ -31,13 +31,7 @@ export function Needs({ selected, choose }: { selected?: string; choose?: (pos: 
               P[r.pos] + ' · ' + r.need + ' / ' + r.commits + ' / ' + r.offers + ' / ' + r.held
             }
             className={r.need ? 'needed' : ''}
-            title={
-              lead(r.pos) +
-              ' · ' +
-              breakdown(team, r, ja) +
-              ' / ' +
-              t('Need · Commits · Live offers · Holds', '必要・内定・受諾可・保留')
-            }
+            title={t('Need / Commits / Live offers / Holds', '必要 / 内定 / 受諾可 / 保留')}
             onClick={() =>
               choose
                 ? choose(selected === P[r.pos] ? '' : P[r.pos])

@@ -19,6 +19,9 @@ function recruit(seed: number, index: number, interest = 71) {
     rivals: [1],
   })
   g.pool = [p, ...g.pool.filter((q) => q !== p)]
+  // Keep this animation fixture independent of the blue-chip AI bid premium.
+  g.teams[1].rating = 74
+  p.firm = false
   g.board = [p.id]
   act(g, p, 'offer')
   act(g, p, 'nil', p.ask)
@@ -56,7 +59,7 @@ test.each([
 )
 
 test('an interruption leaves the seat and NIL open, then uses fresh bids once', () => {
-  const { g, p } = recruit(83, 1)
+  const { g, p } = recruit(83, 4, 71)
   const due = p.due
   const { count, points, cost } = you(g)
   advance(g)
@@ -95,7 +98,7 @@ test('an interruption leaves the seat and NIL open, then uses fresh bids once', 
 })
 
 test('a successful family meeting, the last week or a single finalist prevents postponement', () => {
-  const { g } = recruit(83, 1)
+  const { g } = recruit(83, 4, 71)
   for (const change of ['met', 'late', 'alone']) {
     const copy = structuredClone(g)
     const p = copy.pool[0]

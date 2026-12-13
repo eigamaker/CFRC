@@ -1,3 +1,5 @@
+import { RecruiterTable, Development } from './RecruiterDesk'
+import { recruiters } from './recruiter'
 import { OfficeBrief } from './Staff'
 import { headlines } from './strategy'
 import { Face } from './ui'
@@ -297,7 +299,7 @@ export function Office() {
             {t('Recruiting class', '獲得クラス')} · {g.year + 1}
           </div>
           <h1>
-            #{you(g).count ? standings(g, true).indexOf(g.me) + 1 : '—'}{' '}
+            #{recruiters(g).find((r) => r.school === g.me)?.rank || '—'}{' '}
             <span>{t('National', '全米')}</span>
           </h1>
           <button className="link" onClick={() => go('world')}>
@@ -334,12 +336,11 @@ export function Calendar() {
     [40, 'Promise review', '約束を評価'],
     [41, 'Last official visits', '最終公式訪問'],
     [42, 'Conference finals', '地区決勝'],
-    [43, 'Job market', '転職市場'],
     [44, 'Signing Day', 'サイン日'],
     [45, 'Retention & playoffs', '引き留め・プレーオフ'],
     [48, 'Last renewals', '契約更新期限'],
     [49, 'Transfer portal', '移籍市場'],
-    [50, 'Portal closed', '移籍終了'],
+    [50, 'Recruiter awards & job market', '移籍終了・担当者表彰・転職市場'],
     [51, 'Championship', '全米決勝'],
   ]
   const next = events.find(([w]) => w > g.week)
@@ -516,17 +517,20 @@ function Games() {
     </Panel>
   )
 }
-export function World() {
+export function World({ initial = false }: { initial?: boolean }) {
   const { g, t } = useGame(),
-    [classes, toggle] = useState(true),
+    [tab, toggle] = useState(initial ? 1 : 0),
     [q, set] = useState('')
   return (
     <Panel title={t('National rankings', '全米ランキング')}>
       <div className="row pad">
-        <Toggle on={classes} click={() => toggle(true)}>
+        <Toggle on={tab === 0} click={() => toggle(0)}>
           {t('Recruiting', 'リクルート')}
         </Toggle>
-        <Toggle on={!classes} click={() => toggle(false)}>
+        <Toggle on={tab === 1} click={() => toggle(1)}>
+          {t('Recruiters', '担当者')}
+        </Toggle>
+        <Toggle on={tab === 2} click={() => toggle(2)}>
           {t('Teams', 'チーム')}
         </Toggle>
         <input
@@ -535,53 +539,57 @@ export function World() {
           onChange={(e) => set(e.target.value)}
         />
       </div>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              {[
-                '#',
-                t('Program', '大学'),
-                t('Conference', '地区'),
-                'W–L',
-                t('Commits', '内定数'),
-                t('Points', '得点'),
-                'NIL',
-                'HC',
-              ].map((s) => (
-                <th key={s}>{s}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {standings(g, classes).map((i, j) => {
-              const s = S[i],
-                a = g.teams[i]
-              return (
-                s.name.toLowerCase().includes(q.toLowerCase()) && (
-                  <tr key={i} className={g.me === i ? 'highlight' : ''}>
-                    <td>{j + 1}</td>
-                    <td>
-                      <span className="row">
-                        <Mark i={i} />
-                        <b>{s.name}</b>
-                      </span>
-                    </td>
-                    <td>{s.conf}</td>
-                    <td>
-                      {a.wins}–{a.loss}
-                    </td>
-                    <td>{a.count}</td>
-                    <td>{a.points}</td>
-                    <td>{money(a.nil)}</td>
-                    <td>{a.coach}</td>
-                  </tr>
+      {tab !== 2 ? (
+        <RecruiterTable query={q} individual={tab === 1} />
+      ) : (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                {[
+                  '#',
+                  t('Program', '大学'),
+                  t('Conference', '地区'),
+                  'W–L',
+                  t('Commits', '内定数'),
+                  t('Rating', '評価'),
+                  'NIL',
+                  'HC',
+                ].map((s) => (
+                  <th key={s}>{s}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {standings(g).map((i, j) => {
+                const s = S[i],
+                  a = g.teams[i]
+                return (
+                  s.name.toLowerCase().includes(q.toLowerCase()) && (
+                    <tr key={i} className={g.me === i ? 'highlight' : ''}>
+                      <td>{j + 1}</td>
+                      <td>
+                        <span className="row">
+                          <Mark i={i} />
+                          <b>{s.name}</b>
+                        </span>
+                      </td>
+                      <td>{s.conf}</td>
+                      <td>
+                        {a.wins}–{a.loss}
+                      </td>
+                      <td>{a.count}</td>
+                      <td>{a.rating}</td>
+                      <td>{money(a.nil)}</td>
+                      <td>{a.coach}</td>
+                    </tr>
+                  )
                 )
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Panel>
   )
 }
@@ -649,10 +657,18 @@ export function Career() {
           )}
         </div>
       </Panel>
-      <Panel title={t('Job offers', '転職オファー')}>
-        <div className="pad">
-          {g.jobs.length
-            ? g.jobs.map((i) => (
+      <Panel cls="careerGrowth" title={t('Development & offers', '成長と転職')}>
+        <div className="careerScroll">
+          <Development />
+          <div className="pad">
+            <h3>{t('Job offers', '転職オファー')}</h3>
+            {g.nextJob !== undefined ? (
+              <strong>
+                {t('Starting next season · ', '来季から着任 · ')}
+                {S[g.nextJob].name}
+              </strong>
+            ) : g.jobs.length ? (
+              g.jobs.map((i) => (
                 <div className="line" key={i}>
                   <Mark i={i} />
                   {S[i].name} · {money(g.teams[i].nil)}{' '}
@@ -662,12 +678,13 @@ export function Career() {
                       if (
                         confirm(
                           t(
-                            'Change schools and release open offers?',
-                            '転職して未成立のオファーを解除しますか？',
+                            g.fired ? 'Join this school now?' : 'Accept this job for next season?',
+                            g.fired ? 'この学校に就職しますか？' : '来季からこの学校に着任しますか？',
                           ),
                         )
                       ) {
-                        changeJob(g, i)
+                        if (g.fired) changeJob(g, i)
+                        else g.nextJob = i
                         save()
                       }
                     }}
@@ -676,7 +693,12 @@ export function Career() {
                   </button>
                 </div>
               ))
-            : t('Job market opens · ', 'コーチ人事開始 · ') + date(g, ja, 43)}
+            ) : g.week >= 50 ? (
+              t('No offers this season', '今季のオファーはありません')
+            ) : (
+              t('Job market opens · ', 'コーチ人事開始 · ') + date(g, ja, 50)
+            )}
+          </div>
         </div>
       </Panel>
     </div>

@@ -1,3 +1,4 @@
+import { recruiters, seasonReview, type Skills, type Review } from './recruiter'
 import { starters, recordGame, line, primary, draftBoard, type Box, type RecordLine } from './stats'
 import { hasOffer, eligibleYears, minRenewal, payment, renewalCost } from './contracts'
 import { outreach, situations } from './stories'
@@ -46,6 +47,7 @@ export interface Player {
   perk?: 'cash' | 'car' | 'house'
   investigation?: number
   injury: number
+  firm?: boolean
   motive: number
   family: number
   ask: number
@@ -120,6 +122,9 @@ export type Story = {
     | { kind: 'switch' | 'hesitate'; first: number }
     | { kind: 'interrupted'; first: number; concern: number }
   rescheduled?: boolean
+  toss?: boolean
+  post?: boolean
+  line?: number
   actor?: Pick<Player, 'id' | 'name' | 'face' | 'state' | 'pos' | 'stars'>
   program?: number
 }
@@ -143,6 +148,9 @@ export type CoachStyle = {
 }
 
 export interface Game {
+  skills?: Skills
+  reviews?: Review[]
+  nextJob?: number
   avatar?: CoachStyle
   version: number
   seed: number
@@ -329,7 +337,12 @@ function generate(g: Game) {
   const local = S[g.me].state
   const staff = coachStaff(g)
   const pipelines = S.map((s, i) => ({ i, s })).filter((x) => x.i !== g.me)
-  const top = pipelines.filter((x) => x.i < 68)
+  const top = pipelines.filter((x) => g.teams[x.i].rating >= 80)
+  const elite = pipelines
+    .slice()
+    .sort((a, b) => g.teams[b.i].rating - g.teams[a.i].rating)
+    .slice(0, 18)
+  const regional = new Map(states.map((st) => [st, pipelines.filter((x) => nearby(st, x.s.state) > 0)]))
   // National rank is a permutation, independent of the player's permanent ID.
   const ranks = shuffled(
     Array.from({ length: 5000 }, (_, i) => i + 1),
@@ -366,11 +379,20 @@ function generate(g: Game) {
       p.state = dad.state
       p.face = dad.face
     }
-    p.ask = Math.round(
-      [0, 7, 25, 70, 265, 780][p.stars] *
-        (0.6 + r(11)) *
-        [2, 1, 1.1, 0.75, 1.4, 0.8, 1.35, 1, 0.7, 0.85, 0.75, 0.25, 0.25][pos],
-    )
+    p.firm =
+      (p.motive === 3 && r(76) < 0.56) ||
+      (p.motive === 4 && stars >= 2 && r(76) < 0.6) ||
+      (p.motive === 5 && stars >= 4 && r(76) < 0.36)
+    p.ask =
+      pos === 0 && stars === 5
+        ? Math.round(2800 + r(11) * 1800 + (33 - rank) * 20)
+        : Math.round(
+            [0, 7, 25, 70, 265, 780][p.stars] *
+              (0.6 + r(11)) *
+              [stars === 4 ? 3.3 : 2.35, 1, 1.1, 0.75, 1.4, 0.8, 1.35, 1, 0.7, 0.85, 0.75, 0.25, 0.25][
+                pos
+              ],
+          )
     p.interest = clamp(
       Math.round(
         29 +
@@ -387,9 +409,24 @@ function generate(g: Game) {
       85,
     )
     p.trend = r(15) < 1 / 3 ? -1 : 1
-    for (let k = 0; k < 7; k++) {
-      const a = pick(k < 4 && p.stars >= 4 ? top : pipelines, r(22 + k)).i
-      if (!p.rivals.includes(a)) p.rivals.push(a)
+    const localPool = regional.get(p.state)
+    for (let k = 0; k < 8; k++) {
+      const tier =
+        k < 2 && localPool?.length
+          ? localPool
+          : k < (stars === 5 ? 6 : stars === 4 ? 4 : 0)
+            ? elite
+            : k < 7 && stars >= 4 && top.length
+              ? top
+              : pipelines
+      const start = Math.floor(r(22 + k) * tier.length)
+      for (let j = 0; j < tier.length; j++) {
+        const school = tier[(start + j) % tier.length].i
+        if (!p.rivals.includes(school)) {
+          p.rivals.push(school)
+          break
+        }
+      }
     }
     return p
   })
@@ -634,7 +671,7 @@ export const actions = {
   scout: [2, 1, 'Scout', 'スカウト'],
   film: [1, 0, 'Analyze reel', 'リール分析'],
   call: [1, 0, 'Call player', '電話'],
-  message: [0.5, 0, 'Message', 'メッセージ'],
+  message: [1, 0, 'Message', 'メッセージ'],
   coach: [1, 0, 'Ask coach', '高校コーチ'],
   family: [3, 2, 'Home visit', '家庭訪問'],
   visit: [3, 4, 'Official visit', '公式訪問'],
@@ -677,7 +714,7 @@ export function locked(
     )
       return ['Recruitment closed', '募集終了']
     if (p.chosen < 0 && p.due <= (p.portal ? g.day : g.week)) return ['Deadline passed', '期限終了']
-    if (a === 'film' && p.scout === 100) return ['Fully evaluated', '評価完了']
+    if ((a === 'film' || a === 'scout') && p.scout >= 100) return ['Fully evaluated', '評価完了']
     if (a === 'offer' && (p.chosen === g.me || hasOffer(p)))
       return ['Scholarship already offered', '奨学金は提示済み']
     if (a === 'offer' && value !== 0) return ['Use a separate NIL proposal', 'NILは別途提示してください']
@@ -716,6 +753,27 @@ export function locked(
   if (g.hours < h || g.expenses < c) return ['Not enough hours or travel funds', '時間または経費不足']
   return null
 }
+// Treat the selection as a queue. Preview and execution use identical limits.
+export function batchPlan(g: Game, players: Player[], action: 'scout' | 'message') {
+  const [h, c] = actions[action]
+  const queue: Player[] = []
+  const skipped: Player[] = []
+  let reason: Pair | null = null
+  for (const p of new Set(players)) {
+    const err = locked(g, p, action)
+    if (err || h * (queue.length + 1) > g.hours || c * (queue.length + 1) > g.expenses) {
+      skipped.push(p)
+      reason ??= err ?? ['Not enough hours or office funds', '時間または活動費不足']
+    } else queue.push(p)
+  }
+  return { queue, skipped, reason, hours: h * queue.length, cost: c * queue.length }
+}
+export function runBatch(g: Game, players: Player[], action: 'scout' | 'message') {
+  const result = batchPlan(g, players, action)
+  for (const p of result.queue) act(g, p, action)
+  return result
+}
+
 export function act(
   g: Game,
   p: Player,
@@ -752,6 +810,7 @@ export function act(
     p.scout = clamp(
       p.scout +
         coach.scout +
+        (g.skills?.evaluation ?? 0) * 3 +
         (a === 'film' ? 18 : 32) +
         (g.bg === 2 ? 6 : 0) +
         (g.staff.includes(p.state) ? 10 : 0),
@@ -778,7 +837,8 @@ export function act(
     change =
       (a === 'message' ? 3 : a === 'call' ? 7 : 12) +
       (match ? 7 : 0) +
-      (g.bg === 0 ? 2 : 0) -
+      (g.bg === 0 ? 2 : 0) +
+      (a === 'message' ? 0 : (g.skills?.pitch ?? 0)) -
       Math.max(0, p.calls - 1) * 9
     p.calls++
     if (a === 'family') {
@@ -957,8 +1017,26 @@ export function movePriority(g: Game, p: Player, delta: number) {
   ;[g.board[a], g.board[b]] = [g.board[b], g.board[a]]
 }
 
-export const aiOffer = (g: Game, p: Player, i: number) =>
-  Math.min(Math.round(p.ask * (0.62 + rnd(g.seed, i, p.id) * 0.65)), Math.round(g.teams[i].nil * 0.09))
+const aiTerm = (g: Game, p: Player) => 1 + Math.floor(rnd(p.id, g.year, 880) * eligibleYears(p))
+export function aiOffer(g: Game, p: Player, i: number) {
+  const t = g.teams[i]
+  const priority = p.stars >= 4 && t.rating >= 80
+  const share = p.pos === 0 && p.stars === 5 ? 0.17 : 0.09
+  const target = Math.round(p.ask * ((priority ? 0.87 : 0.62) + rnd(g.seed, i, p.id) * 0.59))
+  return Math.min(target, Math.round(t.nil * share))
+}
+
+export function dealBreaker(g: Game, p: Player, i: number, amount: number): Pair | null {
+  if (!p.firm || p.portal) return null
+  if (p.motive === 3 && !nearby(S[i].state, p.state))
+    return ['Staying near home · regional schools only', '地元志向 · 同一地域の大学のみ']
+  if (p.motive === 5 && g.teams[i].rating < 85)
+    return ['Title contender only · program rating 85+', '優勝候補限定 · 大学評価85以上']
+  const minimum = Math.ceil(p.ask * 0.9)
+  if (p.motive === 4 && amount < minimum)
+    return ['Requires ' + money(minimum) + ' per year', 'NIL年額' + money(minimum) + '以上が必須']
+  return null
+}
 // During one round of decisions only incoming counts and budgets change.
 function returningClass(g: Game) {
   return g.teams.map((team) => {
@@ -982,11 +1060,17 @@ export function bids(g: Game, p: Player, rooms?: Returners) {
         amount = mine ? p.offer : aiOffer(g, p, i)
       const distance = nearby(S[i].state, p.state)
       const shortage = fit(t, p.pos, p, rooms?.[i].counts[p.pos])
+      // A strong staff spends its best hours on elite players who fill a hole.
+      const pursuit =
+        p.stars >= 4 && t.rating >= 80
+          ? 20 + (t.rating - 80) * 0.38 + (p.stars - 4) * 7 + clamp((shortage - 50) * 0.32, 0, 16)
+          : 0
       const pull = mine
         ? p.interest
         : clamp(
             Math.round(
               t.rating * 0.46 +
+                pursuit +
                 distance * 8 +
                 14 * rnd(i, p.id, g.seed) +
                 Math.min(g.week, 40) * 0.32 -
@@ -1006,19 +1090,29 @@ export function bids(g: Game, p: Player, rooms?: Returners) {
       const score =
         -competition +
         pull * 0.62 +
-        values[p.motive] * 0.18 +
+        values[p.motive] * (p.firm ? 0.32 : 0.23) +
         values[p.family] * 0.1 +
         values[4] * 0.13 +
         shortage * 0.07 +
         (mine && p.pledge && p.motive === 0 ? 6 : 0) +
-        (mine && amount > 0 && p.term ? p.term - 1 : 0)
+        (amount > 0 ? (mine ? (p.term ?? 1) : aiTerm(g, p)) - 1 : 0)
+      // Strong programs leave depth signings until late and reserve room for blue chips.
+      const depthBid =
+        !mine &&
+        !p.portal &&
+        g.week < 37 &&
+        ((t.rating >= 85 && p.stars < 3) ||
+          (t.rating >= 75 && p.stars < 2) ||
+          (crowded && p.pos === 0 && p.stars < 4))
       const available =
+        !depthBid &&
+        !dealBreaker(g, p, i, amount) &&
         !(mine && p.hold) &&
         p.blockedBy !== i &&
         amount >= 0 &&
         amount + (mine ? p.bonus || 0 : 0) <= t.nil - t.used - t.cost &&
         t.count + (rooms?.[i].total ?? t.players.filter((q) => q.year < 4).length) < rules.limit
-      return { i, score, amount, pull, available, familyFit: values[p.family] }
+      return { i, score, amount, pull, available, depthBid, familyFit: values[p.family] }
     })
     .sort((a, b) => b.score - a.score)
 }
@@ -1070,8 +1164,7 @@ function book(g: Game, p: Player, school: number, amount: number) {
   if (!p.portal) t.bestRank[p.pos] = Math.min(t.bestRank[p.pos] ?? Infinity, p.rank)
   p.chosen = school
   p.nil = amount
-  p.signedTerm =
-    school === g.me ? p.term || 1 : 1 + Math.floor(rnd(p.id, g.year, 880) * eligibleYears(p))
+  p.signedTerm = school === g.me ? p.term || 1 : aiTerm(g, p)
   p.reservedCost = school === g.me ? rate(p) : amount
   t.count++
   t.cost += p.reservedCost
@@ -1237,18 +1330,15 @@ function commit(g: Game, p: Player, rooms: Returners) {
     finalists.sort((a, b) => rnd(p.id, a, g.seed) - rnd(p.id, b, g.seed))
   }
   const contested = show && finalists.length > 1 && finalists.includes(g.me)
-  const disagreement =
-    contested && list.some((b) => finalists.includes(b.i) && b.familyFit > best.familyFit + 12)
-  const missed = p.met > 0 && p.met !== p.family + 1
   if (
-    contested &&
+    show &&
+    finalists.length > 1 &&
     !p.portal &&
     !p.postponedAt &&
     g.week + 1 < rules.signing &&
     rules.contact(g.week) !== 'Dead' &&
     p.met !== p.family + 1 &&
-    (disagreement || (mine && missed)) &&
-    rnd(g.seed, p.id, g.year, 811) < (missed ? 0.52 : 0.3)
+    rnd(g.seed, p.id, g.year, 811) < 0.1
   ) {
     // Nothing is reserved. Next week's decision must use live offers and capacity.
     p.postponedAt = g.week
@@ -1319,12 +1409,19 @@ function commit(g: Game, p: Player, rooms: Returners) {
     e.win = best.i
     e.finalists = finalists
     const suspense = rnd(g.seed, p.id, g.year, 812)
+    if (scene !== 6) {
+      e.post = rnd(g.seed, p.id, g.year, 815) < 0.42
+      if (p.motive === 4) e.line = 0
+      else if (rnd(g.seed, p.id, g.year, 816) < 0.42)
+        e.line = 1 + Math.floor(rnd(g.seed, p.id, g.year, 817) * 3)
+    }
     if (rescheduled) {
       e.rescheduled = true
       e.scene = 8
     } else if (contested && scene !== 6 && suspense < 0.42) {
       const first = mine ? list.find((b) => b.i !== g.me)!.i : g.me
       e.twist = { kind: suspense < 0.24 ? 'switch' : 'hesitate', first }
+      e.toss = e.twist.kind === 'switch' && rnd(g.seed, p.id, g.year, 818) < 0.65
     }
     memo(g, p, title, title)
   }
@@ -1340,8 +1437,9 @@ function commit(g: Game, p: Player, rooms: Returners) {
     )
 }
 export function standings(g: Game, classes = false) {
+  if (classes) return recruiters(g).map((row) => row.school)
   return S.map((_, i) => i).sort((i, j) => {
-    const f = (t: Team) => (classes ? t.points : t.wins * 10 - t.loss * 3 + t.power / 6)
+    const f = (t: Team) => t.wins * 10 - t.loss * 3 + t.power / 6
     return f(g.teams[j]) - f(g.teams[i])
   })
 }
@@ -1604,6 +1702,7 @@ function openPortal(g: Game) {
       delete p.reservedCost
       delete p.challenge
       delete p.reopenedFrom
+      delete p.firm
       delete p.blockedBy
       delete p.rivalSeen
       delete p.hold
@@ -1843,7 +1942,16 @@ function turnover(g: Game) {
   g.week = 1
   g.day = 0
   g.staff = g.staff.slice(0, g.level)
+  const hired = g.nextJob !== undefined
+  if (g.nextJob !== undefined) {
+    g.me = g.nextJob
+    delete g.nextJob
+    g.boost = you(g).patronPaid ?? 0
+    g.rep = Math.max(30, g.rep)
+  }
   kickoff(g)
+  if (hired)
+    report(g, 'coach', ['Welcome to ' + S[g.me].name, S[g.me].name + ' へようこそ'], staffBrief(g))
   if (g.rep < 12) {
     g.fired = true
     g.jobs = standings(g).slice(-3)
@@ -1903,6 +2011,30 @@ export function advance(g: Game) {
     g.day = 0
   }
   if (g.week === 49 && !wasDay) openPortal(g)
+  if (g.week === 50) {
+    const result = seasonReview(g)
+    if (result)
+      report(
+        g,
+        'coach',
+        [
+          g.year + ' recruiter review · ' + g.jobs.length + ' job offers',
+          g.year + '年度 評価 · 転職オファー' + g.jobs.length + '件',
+        ],
+        [
+          'National #' +
+            (result.rank || '—') +
+            ' · NIL value #' +
+            (result.valueRank || '—') +
+            '. Review in Career before February.',
+          '全米 ' +
+            (result.rank || '—') +
+            '位 · NIL効率 ' +
+            (result.valueRank || '—') +
+            '位。年度末までにキャリア画面で確認。',
+        ],
+      )
+  }
   const board = new Set(g.board)
   for (const p of g.pool) if (p.investigation) reviewBenefits(g, p)
   if (!wasDay) {
@@ -1945,18 +2077,6 @@ export function advance(g: Game) {
       you(g)
         .players.filter((p) => p.pledge && p.yearSigned)
         .forEach((p) => resolvePromise(g, p))
-    if (g.week === 43) {
-      g.jobs = standings(g)
-        .filter((i) => i !== g.me && g.teams[i].rating < g.rep + 41)
-        .slice(0, 3)
-      if (g.jobs.length)
-        report(
-          g,
-          'coach',
-          ['Job offers arrived', '転職オファー'],
-          ['Review in Career before February.', '2月までにキャリア画面で確認。'],
-        )
-    }
     if (g.week % 4 === 0 && g.week < 36) {
       const submissions = g.pool.filter(
         (p) =>

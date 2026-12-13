@@ -175,3 +175,85 @@
     padding: 6px;
   }
 }
+.confidence {
+  font-size: 10px;
+  color: var(--sub);
+  padding-left: 4px;
+}
+.hardRule,
+.batchReason {
+  color: var(--yellow);
+}
+.panel.careerGrowth {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.careerScroll {
+  overflow: auto;
+}
+.careerScroll .pad {
+  padding: 13px 18px;
+}
+.careerScroll h3 {
+  margin: 5px 0 10px;
+}
+.careerScroll h3 small {
+  float: right;
+  color: var(--sub);
+  font: 600 12px var(--body);
+}
+.development {
+  border-bottom: 1px solid var(--line);
+}
+.reviewStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: #12362f;
+  border: 1px solid #22584e;
+  padding: 10px 13px;
+  font-weight: 700;
+  color: var(--green);
+  margin-bottom: 16px;
+  border-radius: 6px;
+  gap: 10px;
+}
+.reviewStrip b {
+  font: 700 21px var(--display);
+}
+.reviewStrip small {
+  color: #fff;
+}
+.skillLine {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+.skillLine > div {
+  flex: 1;
+}
+.skillLine small,
+.honor strong {
+  display: block;
+  color: var(--sub);
+  margin-top: 4px;
+}
+.skillLine select,
+.skillLine button {
+  padding: 6px 8px;
+}
+.honor {
+  padding: 6px 0;
+}
+.honor strong {
+  color: var(--yellow);
+}
+@media (min-width: 941px) and (min-height: 640px) {
+  .screen[data-page='career'] > .stack {
+    grid-template-columns: 1fr 1fr;
+  }
+}

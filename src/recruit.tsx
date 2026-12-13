@@ -1,7 +1,16 @@
 import { PlayerStats } from './League'
 import { Needs } from './Staff'
 import { potentialRange } from './stats'
-import { priorityOrder, movePriority, setHold, benefits, respondToFamily } from './engine'
+import {
+  dealBreaker,
+  batchPlan,
+  runBatch,
+  priorityOrder,
+  movePriority,
+  setHold,
+  benefits,
+  respondToFamily,
+} from './engine'
 import {
   offerState,
   hasOffer,
@@ -153,21 +162,24 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
   }
   const orders = page === 'board' ? priorityOrder(g) : new Map<number, number[]>()
   const picked = sel.map((n) => map.get(n)!).filter(Boolean)
+  const scouting = batchPlan(g, picked, 'scout'),
+    messages = batchPlan(g, picked, 'message')
   function batch(a: 'scout' | 'message' | 'board') {
-    let n = 0
-    for (const p of picked) {
-      if (a === 'board') {
-        if (!g.board.includes(p.id)) {
-          g.board.push(p.id)
-          n++
-        }
-      } else if (!locked(g, p, a)) {
-        act(g, p, a)
-        n++
-      }
+    if (a === 'board') {
+      const added = picked.filter((p) => !g.board.includes(p.id))
+      g.board.push(...added.map((p) => p.id))
+      save([added.length + ' added to Big Board', added.length + '人をボードに追加'])
+      select([])
+      return
     }
-    save([n + ' players updated', n + '人更新'])
-    select([])
+    const { queue, skipped, reason, hours, cost } = runBatch(g, picked, a)
+    const spend = ' · −' + hours + 'h' + (cost ? ' / −' + money(cost) : '')
+    const count = queue.length + '/' + picked.length
+    save([
+      count + (a === 'scout' ? ' scouted' : ' messaged') + spend + (reason ? ' · ' + reason[0] : ''),
+      count + (a === 'scout' ? '人を調査' : '人に連絡') + spend + (reason ? ' · ' + reason[1] : ''),
+    ])
+    select(skipped.map((p) => p.id))
   }
   if (portal && !g.day) {
     const next = { ...g, year: g.year + Number(g.week > 49) }
@@ -304,12 +316,29 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
               <button className="btn" onClick={() => batch('board')}>
                 + Big Board
               </button>
-              <button className="btn" onClick={() => batch('scout')}>
-                {t('Scout', '調査')} · 2h
-              </button>
-              <button className="btn" onClick={() => batch('message')}>
-                {t('Message', '連絡')} · 0.5h
-              </button>
+              {(
+                [
+                  ['scout', scouting],
+                  ['message', messages],
+                ] as const
+              ).map(([action, plan]) => (
+                <button
+                  key={action}
+                  className="btn"
+                  disabled={!plan.queue.length}
+                  onClick={() => batch(action)}
+                  title={plan.reason ? t(...plan.reason) : undefined}
+                >
+                  {t(actions[action][2], actions[action][3])} {plan.queue.length}/{picked.length} ·{' '}
+                  {plan.hours}h{plan.cost ? ' / ' + money(plan.cost) : ''}
+                </button>
+              ))}
+              {scouting.reason && (
+                <small className="batchReason">
+                  {t('Scout', '調査')} · {scouting.skipped.length} {t('skipped', '人対象外')} ·{' '}
+                  {t(...scouting.reason)}
+                </small>
+              )}
               <button className="btn primary" disabled={picked.length > 4} onClick={() => compare(true)}>
                 {t('Compare (max 4)', '比較 (最大4人)')}
               </button>
@@ -431,7 +460,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
                       <td>{p.rank || '—'}</td>
                       <td>{p.state}</td>
                       <td>
-                        {range(p)}
+                        {range(p)} {p.scout > 0 && <small className="confidence">{p.scout}%</small>}
                         <small className="future">{p.scout > 0 && 'POT ' + potentialRange(p)}</small>
                       </td>
                       <td>
@@ -630,6 +659,7 @@ export function Profile({ p }: { p: Player }) {
   const { g, t, save, open, ja } = useGame(),
     [tab, setTab] = useState(0),
     [note, set] = useState(p.note || '')
+  const height = 69 + (p.id % 9)
   const tracked = g.board.includes(p.id),
     fav = g.starred.includes(p.id),
     active = p.school === -1 && g.pool.includes(p),
@@ -637,6 +667,7 @@ export function Profile({ p }: { p: Player }) {
       active &&
       (p.portal ? !!g.day && p.chosen < 0 : g.week < 44) &&
       (p.chosen >= 0 || p.due > (p.portal ? g.day : g.week))
+  const condition = dealBreaker(g, p, g.me, p.offer)
   const known = p.log?.some((e) => e[0].includes('Call player'))
   return (
     <Shell wide cls="playerFile" title={t('Player file', '選手ファイル') + '   /   ' + P[p.pos]}>
@@ -655,7 +686,8 @@ export function Profile({ p }: { p: Player }) {
             · {playerStyle(p, ja)}
           </div>
           <div>
-            {69 + (p.id % 9)} in · {([4, 5, 6, 7].includes(p.pos) ? 255 : 168) + (p.id % 48)} lbs{' '}
+            {Math.floor(height / 12)}′{height % 12}″ ({Math.round(height * 2.54)} cm) ·{' '}
+            {([4, 5, 6, 7].includes(p.pos) ? 255 : 168) + (p.id % 48)} lbs{' '}
             {p.dad ? ' · Legacy: ' + p.dad : ''}
           </div>
         </div>
@@ -758,17 +790,30 @@ export function Profile({ p }: { p: Player }) {
                       </p>
                     )
                   )}
+                  {p.firm && (
+                    <p className="hardRule">
+                      {condition
+                        ? t(...condition)
+                        : p.motive === 4
+                          ? t('NIL minimum met', 'NIL最低条件クリア')
+                          : p.motive === 3
+                            ? t('Regional schools only · eligible', '地元限定 · 条件クリア')
+                            : t('Contender only · eligible', '強豪限定 · 条件クリア')}
+                    </p>
+                  )}
                   <Interest p={p} />
                   {bids(g, p)
                     .slice(0, 6)
-                    .map(({ i, amount, pull }, n) => (
+                    .map(({ i, amount, depthBid }, n) => (
                       <div className="line" key={i}>
                         <span className="row">
                           {n + 1}
                           <Mark i={i} />
                           {S[i].name}
                         </span>
-                        <strong>{(known || g.me === i) && amount >= 0 ? money(amount) : '—'}</strong>
+                        <strong>
+                          {!depthBid && (known || g.me === i) && amount >= 0 ? money(amount) : '—'}
+                        </strong>
                       </div>
                     ))}
                   <p>
@@ -1012,8 +1057,8 @@ export function Deal({ p, view }: { p: Player; view: View }) {
                 </label>
                 <p>
                   {t(
-                    'Tuition, housing and meals. Held offers cannot win a commitment or flip until activated, even with NIL. Activate before the decision for 1h.',
-                    '学費・住居・食費を支援。保留中はNIL提示済みでも内定・逆転獲得は不可。決断前に1時間で有効化できます。',
+                    'Tuition, housing and meals. Held offers cannot win a commitment or flip until activated, even with NIL. Activate for 1h before the deadline. Otherwise the offer expires and the player can sign elsewhere.',
+                    '学費・住居・食費を支援。保留中はNIL提示済みでも内定・逆転獲得は不可。決断前に1時間で有効化。保留のままでは失効し、他校に進学することがあります。',
                   )}
                 </p>
                 <label>

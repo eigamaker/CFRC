@@ -72,7 +72,27 @@ export const lines: Pair[][] = [
 export const liftStart = 7.65
 export const onHead = 10.8
 const protestAt = onHead + 1.05
-const hold = 0.55
+export const alternateLines: Pair[][] = [
+  [
+    [
+      'I love every coach sitting at this table.',
+      'ここまで声をかけてくれたコーチ全員に感謝しています。',
+    ],
+    ['But this is a business decision.', 'でも、これはビジネスとしての決断です。'],
+  ],
+  [
+    ['My whole group chat thinks they know.', '友達はみんな行き先を知ってるつもりだけど……'],
+    ['You might want to refresh your feed.', 'そろそろタイムラインを更新してみて。'],
+  ],
+  [
+    ['I brought three hats. I only packed one bag.', '帽子はいくつも持ってきたけど、荷物はひとつ。'],
+    ['Coach, save me a seat on that bus.', 'コーチ、バスに僕の席を空けておいて。'],
+  ],
+  [
+    ['Everybody told me to take the easy road.', '周りには楽な道を選べって言われた。'],
+    ['I want to earn my snaps.', '僕は自分で出場機会を勝ち取りたい。'],
+  ],
+]
 const cues = {
   switch: { peak: onHead, turn: protestAt, reset: 14.3 },
   hesitate: { peak: 9.42, turn: 10, reset: 11.55 },
@@ -91,7 +111,8 @@ export function broadcastFrame(e: Story, seconds: number) {
     target = e.win,
     resultAt = onHead
   let phase: 'opening' | 'pick' | 'protest' | 'return' | 'last' | 'final' = 'opening'
-  let entrance = 0
+  let entrance = 0,
+    toss = 0
   if (twist?.kind === 'interrupted') {
     target = twist.first
     resultAt = protestAt + 2.9
@@ -100,18 +121,24 @@ export function broadcastFrame(e: Story, seconds: number) {
     else if (seconds >= onHead) phase = 'pick'
   } else if (twist) {
     const { peak, turn, reset } = cues[twist.kind]
-    resultAt = reset + onHead - liftStart
+    const sprint = 1.95
+    resultAt = reset + (onHead - liftStart) / sprint
     if (seconds < reset) {
       target = twist.first
-      const reverse = Math.max(0, seconds - turn - hold) / (reset - turn - hold)
-      t = Math.min(seconds, peak) - (peak - liftStart) * reverse
+      // Ease out to a dead stop. Then accelerate the reversal and the real pick.
+      const pause = 0.26
+      const reverse = Math.max(0, seconds - turn - pause) / (reset - turn - pause)
+      const approach = Math.max(0, Math.min(1, (peak - seconds) / 0.9))
+      const slowed = seconds < peak - 0.9 ? seconds : peak - 0.9 * approach ** 2 * (2 - approach)
+      t = slowed - (peak - liftStart) * reverse ** 2
+      if (e.toss) toss = reverse
       if (seconds >= turn) phase = 'return'
       else if (seconds >= peak) phase = 'pick'
     } else {
-      t = liftStart + (seconds - reset)
+      t = Math.min(onHead, liftStart + (seconds - reset) * sprint) + Math.max(0, seconds - resultAt)
       phase = 'last'
     }
   }
   if (seconds >= resultAt) phase = 'final'
-  return { t, target, phase, entrance, end: resultAt + 1.6 }
+  return { t, target, phase, entrance, toss, end: resultAt + 1.6 }
 }

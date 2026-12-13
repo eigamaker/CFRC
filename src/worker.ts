@@ -8,7 +8,7 @@ self.onmessage = ({ data }: { data: { g: Game; n: number } }) => {
       g.queue.length ||
       g.fired ||
       g.day ||
-      [1, 17, 20, 27, 40, 44, 45].includes(g.week)
+      [1, 17, 20, 27, 40, 44, 45, 50].includes(g.week)
     )
       break
   }

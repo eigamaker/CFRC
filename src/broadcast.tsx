@@ -2,7 +2,7 @@ import { date } from './dates'
 import { ChevronRight, Trophy, RotateCcw } from 'lucide-react'
 import { memo, useEffect, useState } from 'react'
 import { appearance, Head, ink, Jersey, type Expression, type Look } from './character'
-import { broadcastFrame, lines, objections, liftStart, onHead } from './ceremony'
+import { alternateLines, broadcastFrame, lines, objections, liftStart, onHead } from './ceremony'
 import { locate, momentNames, rnd, type Story } from './engine'
 import { schools, positions } from './schools'
 import { reveal, tension } from './sound'
@@ -231,6 +231,12 @@ function Stage({
   const chosen = { x: seatX(winner, finalists.length), y: tableY }
   const side = chosen.x < 400 ? -1 : 1
   const cap = capMotion(chosen, side, t)
+  const windup = ease(frame.toss / 0.24)
+  const flight = Math.max(0, (frame.toss - 0.24) / 0.76)
+  if (frame.toss) {
+    cap.x = crown.x + side * (100 * windup + 445 * flight)
+    cap.y = crown.y - 10 * windup + 360 * flight ** 2 - 120 * flight
+  }
   const show = phase === 'final' || (phase === 'pick' && t >= onHead)
   const phone = scene === 6 || scene === 11
   const draft = scene === 12
@@ -241,6 +247,14 @@ function Stage({
     if (phone && s === 1) return mix(hand, { x: 487, y: 167 }, ease(t / 0.92))
     if (draft) return mix(hand, { x: 400 + s * 114, y: 213 }, ease((t - 9.5) / 1.4))
     if (ceremony && s === side) {
+      if (frame.toss) {
+        const release = { x: crown.x + side * (62 + 100 * windup), y: crown.y - 8 - 10 * windup }
+        return mix(
+          mix(release, { x: 400 + side * 188, y: 178 }, ease(flight * 3.6)),
+          hand,
+          ease((flight - 0.25) / 0.75),
+        )
+      }
       hand = mix(hand, grip, reach)
       hand.y -= Math.sin(reach * Math.PI) * (t > onHead ? 16 : 62)
       if (t > onHead) hand.x += side * Math.sin(reach * Math.PI) * 82
@@ -266,7 +280,11 @@ function Stage({
         : speaking
           ? 'speaking'
           : 'waiting'
-  const headTilt = show || t >= onHead ? 0 : 4 * gaze
+  const headTilt = frame.toss
+    ? side * 8 * Math.sin(frame.toss * Math.PI)
+    : show || t >= onHead
+      ? 0
+      : 4 * gaze
   const blink = [1.2, 3.8, 6.2, 9.7, 11.45].some((n) => t >= n && t < n + 0.13)
   const nod =
     show || t >= onHead
@@ -281,7 +299,13 @@ function Stage({
         <Jersey look={look} />
       </g>
       <g transform={`translate(400 ${23 + nod}) rotate(${headTilt} 0 125) scale(1.25) translate(-80 0)`}>
-        <Head look={look} mood={expression} gaze={gaze * 3} cap={ceremony && t >= 10.45} blink={blink} />
+        <Head
+          look={look}
+          mood={expression}
+          gaze={gaze * 3}
+          cap={ceremony && t >= 10.45 && !frame.toss}
+          blink={blink}
+        />
       </g>
       {hands.map((hand, i) => (
         <Arm key={i} look={look} side={i ? 1 : -1} hand={hand} />
@@ -294,7 +318,9 @@ function Stage({
       {ceremony &&
         finalists.map((school, i) => {
           const x = seatX(i, finalists.length)
-          const lifted = i === winner && t >= 9
+          const lifted =
+            (i === winner && (t >= 9 || frame.toss > 0)) ||
+            (e.toss && school === e.twist?.first && (phase === 'last' || phase === 'final'))
           return (
             <g key={school}>
               {!lifted && (
@@ -321,8 +347,8 @@ function Stage({
           fill={ink}
         />
       )}
-      {ceremony && t >= 9 && (
-        <g transform={translate(cap)}>
+      {ceremony && (t >= 9 || frame.toss > 0) && (
+        <g transform={translate(cap) + ' rotate(' + side * flight * 500 + ')'}>
           <Cap school={finalists[winner]} />
         </g>
       )}
@@ -454,18 +480,13 @@ export function EventView({ e }: { e: Story }) {
   const part = seconds < 1.5 ? 0 : seconds < 5 ? 1 : 2
   const headline = actor?.name ?? title
   const decision = i < 11 && school && !interruption
-  const cut = phase === 'protest' || phase === 'return'
+  const cut = phase === 'protest'
   const delayed = show && interruption
   const follow =
     delayed &&
     g.year === e.year &&
     g.week === e.week &&
     g.mail.find((m) => m.topic === 'reconsider' && m.pid === e.pid && m.reply === undefined)
-  const leftCallout =
-    phase === 'return' &&
-    e.finalists &&
-    target !== undefined &&
-    seatX(e.finalists.indexOf(target), e.finalists.length) >= 400
   const opening = [4, 5, 7].includes(i) ? 0 : i
   const intro = e.rescheduled
     ? [
@@ -474,13 +495,14 @@ export function EventView({ e }: { e: Story }) {
         t('This time, Mom’s with me. I’m going to…', '今度は母も応援してくれています。僕が行くのは…'),
       ][part]
     : part
-      ? t(...lines[i][part - 1])
+      ? t(...(e.line === undefined ? lines[i] : alternateLines[e.line])[part - 1])
       : (momentNames[opening]?.[ja ? 1 : 0] ?? title)
   let subtitle = intro
   if (phase === 'pick') subtitle = school?.name + '…!?'
   if (phase === 'return')
-    subtitle =
-      e.twist?.kind === 'hesitate'
+    subtitle = e.toss
+      ? t('This one? Catch!', 'こっち？ ほら、キャッチ！')
+      : e.twist?.kind === 'hesitate'
         ? t('No… I can’t do it.', '……やっぱり、こっちじゃない。')
         : t('Got you! This one’s for my brother.', '引っかかった？ これは兄貴へのお土産。')
   if (phase === 'protest' && interruption) subtitle = t(...objections[interruption.concern])
@@ -502,8 +524,21 @@ export function EventView({ e }: { e: Story }) {
             </div>
           )}
           {cut && (
-            <div className={leftCallout ? 'impact left' : 'impact'} aria-hidden="true">
-              <b>{phase === 'protest' ? t('STOP!', '待った！') : t('WAIT…', 'えっ！？')}</b>
+            <div className="impact" aria-hidden="true">
+              <b>{t('STOP!', '待った！')}</b>
+            </div>
+          )}
+          {e.post && decision && actor && show && (
+            <div className="commitPost">
+              <div>
+                <b>@{actor.name.replaceAll(' ', '').toLowerCase()}</b>
+                <small>{t('now', 'たった今')}</small>
+              </div>
+              <strong>{t('100% COMMITTED', '進学先決定')}</strong>
+              <span style={{ borderLeftColor: colors(e.win!)[1] }}>{school.name}</span>
+              <small>
+                ♥ {100 + (actor.id % 9800)}　↻ {50 + (actor.id % 700)}　#DecisionDay
+              </small>
             </div>
           )}
           {delayed && (

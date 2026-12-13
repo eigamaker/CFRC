@@ -403,7 +403,7 @@ function App({
       case 'draft':
         return <Draft />
       case 'world':
-        return <World />
+        return <World initial={filter === 'recruiters'} />
       default:
         return <Board key={page + filter} page={page} filter={filter} />
     }
