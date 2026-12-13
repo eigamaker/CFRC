@@ -84,7 +84,7 @@ test('staff scouting, region bonuses and personal connections follow their owner
   expect(cultivate(g, st)).toBe(true)
   expect(cultivate(g, st)).toBe(false)
   expect(p.interest).toBe(prior + 1)
-  expect(g.hours).toBe(22)
+  expect(g.hours).toBe(38)
   act(g, p, 'scout')
   expect(p.scout).toBe(38 + [hc, oc, dc].find((c) => c.role === lead(p.pos))!.scout)
   g.jobs = [10]
@@ -97,7 +97,7 @@ test('booster meetings spend hours once per turn, bonuses settle at year-end and
   const amount = you(g).nil
   expect(meetBacker(g, 0)).toBe(true)
   expect(meetBacker(g, 0)).toBe(false)
-  expect(g.hours).toBe(21)
+  expect(g.hours).toBe(37)
   expect(you(g).nil).toBe(amount)
   expect(backers(g)[0].amount).toBe(Math.round(amount * 0.002))
   g.week = 52

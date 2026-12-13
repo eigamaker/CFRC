@@ -86,6 +86,8 @@ for (const [label, selector] of [
 await page.setViewportSize({ width: 1440, height: 960 })
 assert.match(await page.locator('.hero .meta').innerText(), /#1 National/)
 await click('View profile')
+await click('HS stats')
+assert.equal(await page.locator('.statCard').count(), 1)
 assert.ok(
   await page
     .locator('.playerActions')
@@ -149,6 +151,8 @@ for (const name of [
   'Coaching Staff',
   'Boosters',
   'Rankings',
+  'Player Stats',
+  'NFL Draft',
   'My Recruits',
   'Career',
   'NIL & Finances',
@@ -184,6 +188,14 @@ for (const name of [
     await page.getByRole('button', { name: 'NIL', exact: true }).click()
     assert.equal(await page.locator('.dense tbody tr').count(), 4)
   }
+  if (name === 'Player Stats') {
+    await page.getByLabel('Category', { exact: true }).selectOption('4')
+    await click('Sacks')
+    assert.equal(await page.locator('.league tbody tr').count(), 80)
+    const values = await page.locator('.league tbody .leadStat').allTextContents()
+    assert.ok(+values[0] > 0 && values.every((x, i) => !i || +x <= +values[i - 1]))
+  }
+  if (name === 'NFL Draft') assert.equal(await page.locator('.league tbody tr').count(), 224)
   if (name === 'Coaching Staff') assert.equal(await page.locator('.staffBio').count(), 3)
   if (name === 'Calendar & Gameday')
     assert.match(await page.locator('.milestone').innerText(), /Mar 23, 2026/)
@@ -265,5 +277,30 @@ await page.reload({ waitUntil: 'networkidle' })
 assert.equal(await page.locator('html').getAttribute('lang'), 'en')
 await click('Continue')
 await page.getByRole('button', { name: 'Advance Week' }).waitFor()
+const go = (name) => page.locator('nav').getByText(name, { exact: true }).click()
+await go('Prospects')
+const needs = page.locator('.needGrid button')
+await needs.first().click()
+for (let i = 0; i < 2; i++) await page.getByLabel('Bookmark').nth(i).click()
+await page.locator('tbody .person').first().click()
+await click('Offer scholarship')
+await page.getByLabel('Offer status').selectOption('hold')
+await click('Confirm')
+await click('Activate offer')
+await page.getByRole('button', { name: /Hold offer/ }).waitFor()
+await close()
+await go('Big Board')
+await needs.first().click()
+const names = page.locator('tbody .person')
+assert.equal(await names.count(), 2)
+const first = await names.first().innerText()
+await page
+  .getByLabel(/Move down/)
+  .first()
+  .click()
+assert.equal(await names.last().innerText(), first)
+await needs.nth(1).click()
+assert.equal(await page.locator('.screen').getAttribute('data-page'), 'board')
+assert.equal(await names.count(), 0)
 await browser.close()
 assert.equal(errors.length, 0)

@@ -272,7 +272,7 @@ td b,
     margin: clamp(6px, 1vh, 12px) 12px 4px;
   }
   nav .navitem {
-    height: clamp(25px, calc((100dvh - 255px) / 17), 47px);
+    height: clamp(23px, calc((100dvh - 255px) / 19), 47px);
     padding: 0 11px;
     font-size: 13px;
   }
@@ -789,7 +789,7 @@ td b,
   }
   .app nav .navitem {
     font-size: 12.5px;
-    height: clamp(23px, calc((100dvh - 226px) / 17), 34px);
+    height: clamp(23px, calc((100dvh - 226px) / 19), 34px);
   }
   .staffCard .staffStats {
     margin-block: 5px;

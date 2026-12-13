@@ -27,7 +27,7 @@ function Budget() {
         [t('Returning', '残留'), team.used],
         [t('Commitments', '内定'), team.cost],
         [t('Booster adjustment', '寄付増減'), g.boost],
-        [t('Travel left', '出張残額'), g.expenses],
+        [t('Office budget left', '活動予算残額'), g.expenses],
       ].map(([key, v]) => (
         <div key={key}>
           <small>{key}</small>
@@ -96,6 +96,14 @@ export function Roster({ moneyPage = false }) {
       {moneyPage ? (
         <>
           <Budget />
+          <small>
+            {t(
+              'Office funds cover scouting, travel and visits. Separate from NIL. Annual allocation',
+              '活動費はスカウト・出張・訪問用。NILとは別会計。年間活動予算',
+            )}{' '}
+            · {money(g.officeCap ?? Math.round(30 + team.rating * 0.9))} · {t('Violations', '違反')}{' '}
+            {g.violations ?? 0}
+          </small>
           <div className="commitmentsBar">
             <b>{t('Reserved NIL', '契約済みNIL')}</b>
             {[1, 2, 3, 4].map((n) => (
@@ -129,6 +137,9 @@ export function Roster({ moneyPage = false }) {
             {name}
           </Toggle>
         ))}
+        <button className="btn" onClick={() => go('stats', 'own')}>
+          {t('Player stats', '個人成績')}
+        </button>
         <select
           aria-label={t('Filter position', 'ポジション絞り込み')}
           value={pos}

@@ -1,4 +1,17 @@
-import { hasOffer, eligibleYears, minRenewal, onAid, renewalCost, reserved, payment } from './contracts'
+import { PlayerStats } from './League'
+import { Needs } from './Staff'
+import { potentialRange } from './stats'
+import { priorityOrder, movePriority, setHold, benefits, respondToFamily } from './engine'
+import {
+  offerState,
+  hasOffer,
+  eligibleYears,
+  minRenewal,
+  onAid,
+  renewalCost,
+  reserved,
+  payment,
+} from './contracts'
 import { date, deadline } from './dates'
 import { plan, fillsNeed, playerStyle, breakdown, lead } from './strategy'
 import { ability, risk, rate } from './engine'
@@ -82,13 +95,17 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
       p.stars >= min &&
       p.name.toLowerCase().includes(q.toLowerCase()) &&
       (!status ||
-        (status === 'open'
-          ? p.chosen < 0
-          : status === 'flip'
-            ? p.chosen >= 0 && p.chosen !== g.me && !p.portal && g.week < 44
-            : status === 'won'
-              ? p.chosen === g.me
-              : p.offer >= 0)),
+        (status === 'hold' || status === 'live'
+          ? offerState(g, p) === status
+          : status === 'open'
+            ? p.chosen < 0 &&
+              p.blockedBy !== g.me &&
+              (p.portal ? g.day > 0 && p.due > g.day : g.week < 44 && p.due > g.week)
+            : status === 'flip'
+              ? p.chosen >= 0 && p.chosen !== g.me && p.blockedBy !== g.me && !p.portal && g.week < 44
+              : status === 'won'
+                ? p.chosen === g.me
+                : p.offer >= 0)),
   )
   const value = (p: Player): string | number =>
     ({
@@ -134,6 +151,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
       </th>
     )
   }
+  const orders = page === 'board' ? priorityOrder(g) : new Map<number, number[]>()
   const picked = sel.map((n) => map.get(n)!).filter(Boolean)
   function batch(a: 'scout' | 'message' | 'board') {
     let n = 0
@@ -213,6 +231,15 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
   }
   return (
     <>
+      {(page === 'board' || page === 'search') && (
+        <Needs
+          selected={pos}
+          choose={(value) => {
+            setPos(value)
+            setIndex(0)
+          }}
+        />
+      )}
       {!compact && (
         <div className="tools">
           <div className="row filters">
@@ -250,6 +277,8 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
               <option value="">{t('All statuses', '全状況')}</option>
               <option value="open">{t('Available', '未決定')}</option>
               {!portal && g.week < 44 && <option value="flip">{t('Rival commits', '他校内定')}</option>}
+              <option value="hold">{t('On hold', '保留中')}</option>
+              <option value="live">{t('Committable', '受諾可')}</option>
               <option value="offered">{t('Offered', 'オファー済')}</option>
               <option value="won">{t('Committed here', '自校内定')}</option>
             </select>
@@ -311,6 +340,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
             <thead>
               <tr>
                 {!compact && <th />}
+                {page === 'board' && <th>{t('Priority', '優先順')}</th>}
                 {th('Player', '選手')}
                 {th('POS', '位置')}
                 {th('Rating', '評価')}
@@ -361,6 +391,32 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
                       />
                     </td>
                   )}
+                  {page === 'board' && (
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="priorityKeys">
+                        <b>
+                          {P[p.pos]}
+                          {orders.get(p.pos)!.indexOf(p.id) + 1}
+                        </b>
+                        {[-1, 1].map((d) => (
+                          <button
+                            key={d}
+                            disabled={!orders.get(p.pos)![orders.get(p.pos)!.indexOf(p.id) + d]}
+                            aria-label={
+                              (d < 0 ? t('Move up', '上へ') : t('Move down', '下へ')) + ' ' + p.name
+                            }
+                            onClick={() => {
+                              movePriority(g, p, d)
+                              sort('')
+                              save()
+                            }}
+                          >
+                            {d < 0 ? '↑' : '↓'}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                  )}
                   <td>
                     <Person p={p} sub={compact ? p.state + '  ·  #' + p.rank : playerStyle(p, ja)} />
                   </td>
@@ -374,7 +430,10 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
                     <>
                       <td>{p.rank || '—'}</td>
                       <td>{p.state}</td>
-                      <td>{range(p)}</td>
+                      <td>
+                        {range(p)}
+                        <small className="future">{p.scout > 0 && 'POT ' + potentialRange(p)}</small>
+                      </td>
                       <td>
                         {fit(you(g), p.pos, p)}{' '}
                         {matches(p) && (
@@ -490,7 +549,7 @@ const skillNames = ['Speed', 'Strength', 'Technique', 'Awareness', 'Discipline',
 function Report({ p }: { p: Player }) {
   const { g, t, ja } = useGame()
   const room = plan(g)[p.pos]
-  const own = p.school === g.me && you(g).players.includes(p)
+  const own = p.school >= 0
   return (
     <div className="report">
       <h3>
@@ -503,6 +562,14 @@ function Report({ p }: { p: Player }) {
             {t('Confidence', '確度')} · {p.scout}%
           </p>
           <Meter n={p.scout} />
+          <div className="projections">
+            <span>
+              {t('Current OVR', '現在のOVR')} <b>{range(p)}</b>
+            </span>
+            <span>
+              {t('Projected peak', '成長後の予測')} <b>{potentialRange(p)}</b>
+            </span>
+          </div>
         </>
       )}
       {skillNames.map((s, i) => (
@@ -596,6 +663,7 @@ export function Profile({ p }: { p: Player }) {
           {active && (
             <button
               className="btn"
+              aria-pressed={tracked}
               onClick={() => {
                 toggleBoard(g, p)
                 save()
@@ -606,20 +674,23 @@ export function Profile({ p }: { p: Player }) {
           )}
           <button
             className="btn"
+            aria-pressed={fav}
             onClick={() => {
+              if (!fav && g.results?.some((q) => q.id === p.id) && !g.archive.some((q) => q.id === p.id))
+                g.archive.push(p)
               g.starred = fav ? g.starred.filter((i) => i !== p.id) : [...g.starred, p.id]
               save()
             }}
           >
             <Star size={16} fill={fav ? '#ffc730' : 'none'} />
-            {t('Follow', '追跡')}
+            {fav ? t('Following', '追跡中') : t('Follow', '追跡')}
           </button>
         </div>
       </div>
       <div className="tabs">
         {[
           t('Overview', '概要'),
-          t('Family', '家族'),
+          t('Family', '家族') + (p.demandType && !p.response ? ' •' : ''),
           t('History & notes', '履歴・メモ'),
           t('Predictions', '記者予想'),
         ]
@@ -629,8 +700,25 @@ export function Profile({ p }: { p: Player }) {
               {s}
             </button>
           ))}
+        <button className={tab === 4 ? 'active' : ''} onClick={() => setTab(4)}>
+          {!p.year ? t('HS stats', '高校成績') : t('Stats', '個人成績')}
+        </button>
       </div>
       <div className="pad" key={tab}>
+        {tab === 4 && <PlayerStats p={p} />}
+        {tab === 0 && (
+          <small className="trackNote">
+            {active
+              ? t(
+                  'Big Board sets this year’s recruiting priorities. Follow tracks a career across seasons in My Recruits.',
+                  'Big Boardは今年の勧誘優先リスト。追跡では「獲得選手」から年度をまたいで経歴を確認できます。',
+                )
+              : t(
+                  'Follow tracks this career in My Recruits.',
+                  '追跡で「獲得選手」から経歴を確認できます。',
+                )}
+          </small>
+        )}
         {tab === 0 && (
           <div className="two">
             <Report p={p} />
@@ -644,9 +732,9 @@ export function Profile({ p }: { p: Player }) {
                         ' · ' +
                         (recruit ? t('Verbal', '口頭内定') : t('Signed', '契約済み'))}
                   </h3>
-                  {recruit && p.chosen >= 0 && p.chosen !== g.me && (
+                  {recruit && p.chosen >= 0 && p.chosen !== g.me && p.blockedBy !== g.me && (
                     <p className="challenge">
-                      {p.challenge && hasOffer(p)
+                      {p.challenge && hasOffer(p) && !p.hold
                         ? t('Flip attempt active', '進学先変更を交渉中')
                         : t(
                             'Pursue this verbal commit with a scholarship and continued contact.',
@@ -654,6 +742,21 @@ export function Profile({ p }: { p: Player }) {
                           )}{' '}
                       · {date(g, ja, 44)}
                     </p>
+                  )}
+                  {p.blockedBy === g.me ? (
+                    <p className="challenge">
+                      {t(
+                        'Ruled us out because of competition for playing time.',
+                        '出場機会を理由に自校を辞退。',
+                      )}
+                    </p>
+                  ) : (
+                    (you(g).bestRank?.[p.pos] ?? Infinity) < p.rank && (
+                      <p className="challenge">
+                        {t('Competition for snaps', '出場争い')} · #{you(g).bestRank![p.pos]} {P[p.pos]}{' '}
+                        {t('already committed', 'が内定済み')}
+                      </p>
+                    )
                   )}
                   <Interest p={p} />
                   {bids(g, p)
@@ -747,6 +850,7 @@ export function Profile({ p }: { p: Player }) {
         )}
         {tab === 1 && (
           <>
+            {recruit && <FamilyRequest p={p} />}
             <div className="row">
               <Face n={p.id % 8} adult size={80} />
               <Face n={8 + (p.id % 8)} adult size={80} />
@@ -801,11 +905,18 @@ export function Profile({ p }: { p: Player }) {
         <footer className="playerActions">
           <div className="line">
             <strong className="hoursLeft">
-              {g.hours}h · ${g.expenses}K
+              {g.hours}h · {t('Office', '活動費')} {money(g.expenses)}
             </strong>
             <span>
               {t('Contacts', '接触回数')} · {p.calls}
             </span>
+            {offerState(g, p) && (
+              <button className="btn holdSwitch" onClick={() => save(setHold(g, p, !p.hold))}>
+                {p.hold
+                  ? t('Activate offer · 1h', '受諾可に変更 · 1時間')
+                  : t('Hold offer · −6 interest', '保留に変更 · 関心−6')}
+              </button>
+            )}
             <Badge p={p} />
           </div>
           <div className="row actions">
@@ -837,6 +948,7 @@ export function Deal({ p, view }: { p: Player; view: View }) {
     offer = scholarship || view === 'nil' || retain
   const firstTerm = retain ? minRenewal(g, p) : p.chosen === g.me ? p.term || 1 : 1
   const [amount, set] = useState(retain ? raiseNeeded(g, p) : p.offer > 0 ? p.offer : p.ask),
+    [hold, setPending] = useState(false),
     [pledge, promise] = useState(0),
     [term, years] = useState(retain ? firstTerm : Math.min(eligibleYears(p), p.term || 1))
   const a = view as Act
@@ -845,7 +957,7 @@ export function Deal({ p, view }: { p: Player; view: View }) {
   const err = locked(g, p, a, scholarship ? 0 : amount, term)
   const cost = retain ? renewalCost(g, p, amount) : amount - held
   function submit(v: number) {
-    const reply = act(g, p, a, scholarship ? 0 : v, pledge, term)
+    const reply = act(g, p, a, scholarship ? 0 : v, pledge, term, hold)
     save(reply)
     close()
   }
@@ -884,6 +996,24 @@ export function Deal({ p, view }: { p: Player; view: View }) {
                   {t(
                     'Covers the player while enrolled here and eligible. A scholarship alone can secure a commitment. NIL is a separate, optional agreement.',
                     '在籍し出場資格がある限り継続。奨学金だけで内定を獲得できます。NILは別途任意の契約です。',
+                  )}
+                </p>
+                <label>
+                  {t('Offer status', 'オファーの状態')}
+                  <select
+                    value={hold ? 'hold' : 'live'}
+                    onChange={(e) => setPending(e.target.value === 'hold')}
+                  >
+                    <option value="live">{t('Committable · may accept', '受諾可 · 内定可能')}</option>
+                    <option value="hold">
+                      {t('On hold · approval required', '保留 · 内定には承認が必要')}
+                    </option>
+                  </select>
+                </label>
+                <p>
+                  {t(
+                    'Tuition, housing and meals. Held offers cannot win a commitment or flip until activated, even with NIL. Activate before the decision for 1h.',
+                    '学費・住居・食費を支援。保留中はNIL提示済みでも内定・逆転獲得は不可。決断前に1時間で有効化できます。',
                   )}
                 </p>
                 <label>
@@ -1104,5 +1234,82 @@ export function Films() {
         </Panel>
       )}
     </div>
+  )
+}
+
+function FamilyRequest({ p }: { p: Player }) {
+  const { g, t, save } = useGame()
+  if (!p.met)
+    return (
+      <p>
+        {t(
+          'Meet the family on a home visit to discuss their priorities.',
+          '家庭訪問で保護者と面談して希望を聞きましょう。',
+        )}
+      </p>
+    )
+  if (p.response)
+    return (
+      <p>
+        {p.response === 'accepted'
+          ? t('Improper benefit granted', '不当な利益を提供')
+          : p.response === 'reported'
+            ? t('Reported to compliance', '報告済み')
+            : t('Request declined', '拒否済み')}{' '}
+        {p.perk && money(benefits[p.perk][2])}
+      </p>
+    )
+  if (p.chosen >= 0) return null
+  const request = p.demandType
+  const err = locked(g, p, 'call')
+  const kinds: NonNullable<Player['perk']>[] = request ? [request] : ['cash', 'car', 'house']
+  return (
+    <section className="challenge">
+      <b>
+        {request
+          ? t('Parent acting as agent', '保護者が代理交渉') +
+            ' · ' +
+            t(benefits[request][0], benefits[request][1])
+          : t('No family demands · Extra benefits', '保護者の要求なし · 特別待遇')}
+      </b>
+      <p>
+        {t(
+          'Improper benefits cost office funds and 10 integrity. An investigation can damage your reputation, freeze the offer and cut office funds. Each response takes 1h.',
+          '不当な利益提供で活動費を消費し、信頼−10。発覚すると評判低下、オファー保留、活動費減額。各対応1時間。',
+        )}
+      </p>
+      <div className="row">
+        {request && (
+          <>
+            <button
+              className="btn"
+              disabled={!!err}
+              onClick={() => save(respondToFamily(g, p, 'refused'))}
+            >
+              {t('Decline', '拒否')}
+            </button>
+            <button
+              className="btn"
+              disabled={!!err}
+              onClick={() => save(respondToFamily(g, p, 'reported'))}
+            >
+              {t('Report to compliance', '違反担当に報告')}
+            </button>
+          </>
+        )}
+        {kinds.map((k) => (
+          <button
+            key={k}
+            className="btn"
+            disabled={!!err || g.expenses < benefits[k][2]}
+            onClick={() => save(respondToFamily(g, p, 'accepted', k))}
+          >
+            {t('Provide ', '提供 · ')}
+            {t(benefits[k][0], benefits[k][1])} · {money(benefits[k][2])}
+          </button>
+        ))}
+      </div>
+      {err && <small>{t(...err)}</small>}
+    </section>
   )
 }

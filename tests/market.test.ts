@@ -41,7 +41,7 @@ test('film is instant, costs time and does not populate an empty board', () => {
   const p = g.pool.find((p) => p.id === g.films[0])!
   const old = p.scout
   act(g, p, 'film')
-  expect(g.hours).toBe(23)
+  expect(g.hours).toBe(39)
   expect(p.scout).toBeGreaterThan(old)
   expect(g.films).not.toContain(p.id)
   expect(g.board).toEqual([])

@@ -1,3 +1,4 @@
+import { Draft, Leaders } from './League'
 import { restoreContracts } from './contracts'
 import { Needs, Staff, Boosters } from './Staff'
 import { EventView } from './broadcast'
@@ -7,6 +8,8 @@ import { createRoot } from 'react-dom/client'
 import { useState, useEffect, useRef } from 'react'
 import { get, set, keys } from 'idb-keyval'
 import {
+  ChartNoAxesCombined,
+  Trophy,
   LayoutDashboard,
   Handshake,
   UserRoundCog,
@@ -49,6 +52,7 @@ import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
 import './management.css'
 import './game.css'
+import './league.css'
 import './broadcast.css'
 import { Landing } from './Landing'
 import { Coach } from './Coach'
@@ -69,6 +73,8 @@ const nav: [Page, LucideIcon, string, string][] = [
   ['portal', ArrowLeftRight, 'Transfer Portal', '移籍市場'],
   ['network', Newspaper, 'National Network', '全米ニュース'],
   ['world', Globe2, 'Rankings', 'ランキング'],
+  ['stats', ChartNoAxesCombined, 'Player Stats', '個人成績'],
+  ['draft', Trophy, 'NFL Draft', 'NFLドラフト'],
   ['album', BookOpen, 'My Recruits', '獲得選手'],
   ['career', BriefcaseBusiness, 'Career', 'キャリア'],
 ]
@@ -392,6 +398,10 @@ function App({
         return <Career />
       case 'album':
         return <Album />
+      case 'stats':
+        return <Leaders key={filter} mine={filter === 'own'} />
+      case 'draft':
+        return <Draft />
       case 'world':
         return <World />
       default:
@@ -549,6 +559,9 @@ function App({
                   <b className="hoursLeft">
                     <Clock size={17} /> {g.hours}h
                   </b>
+                  <button className="funds officeCost" onClick={() => go('money')}>
+                    {t('Office', '活動費')} <b>{money(g.expenses)}</b>
+                  </button>
                   <button className="funds" onClick={() => go('money')}>
                     NIL <b>{money(margin(g))}</b>
                   </button>
@@ -556,7 +569,7 @@ function App({
               )}
             </div>
             <div className="screen" data-page={page} key={page}>
-              {['board', 'search', 'film', 'map', 'visits', 'portal'].includes(page) && <Needs />}
+              {['film', 'map', 'visits', 'portal'].includes(page) && <Needs />}
               {content()}
             </div>
           </div>

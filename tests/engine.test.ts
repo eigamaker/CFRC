@@ -21,7 +21,7 @@ test('classes and uncertainty', () => {
   expect(range(p)).toBe('—')
   act(g, p, 'scout')
   expect(range(p)).toMatch(/–/)
-  expect(g.hours).toEqual(22)
+  expect(g.hours).toEqual(38)
   expect(locked(g, p, 'family')).toBeTruthy()
   expect(locked(g, p, 'offer', margin(g) + 1)).toBeTruthy()
   g.week = 22
@@ -139,7 +139,7 @@ test('a weekly conversation charges once and closes after the deadline', async (
   expect(e.topic).toBe('film')
   respond(g, p, e, 0)
   respond(g, p, e, 1)
-  expect(g.hours).toBe(22)
+  expect(g.hours).toBe(38)
   expect(p.scout).toBe(35)
   expect(e.reply).toBe(0)
 })

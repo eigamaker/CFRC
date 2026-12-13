@@ -1,3 +1,4 @@
+import { offerState } from './contracts'
 import type { Game, Player, Team, Pair } from './engine'
 import { schools, positions, archetypes, schemes, rules, states } from './schools'
 import { clamp, person, rnd } from './random'
@@ -74,6 +75,8 @@ export function plan(g: Game) {
     current: 0,
     seniors: 0,
     commits: 0,
+    offers: 0,
+    held: 0,
     preferredReturning: 0,
     preferredOpen: 0,
     otherOpen: 0,
@@ -85,11 +88,15 @@ export function plan(g: Game) {
     if (p.year >= 4) rooms[p.pos].seniors++
     else if (fitsRequest(team, p)) rooms[p.pos].preferredReturning++
   }
-  for (const p of g.pool)
+  for (const p of g.pool) {
     if (p.chosen === g.me) {
       rooms[p.pos].commits++
       if (fitsRequest(team, p)) rooms[p.pos].matched++
+    } else if (offerState(g, p)) {
+      if (p.hold) rooms[p.pos].held++
+      else rooms[p.pos].offers++
     }
+  }
   for (const r of rooms) {
     r.need = Math.max(0, r.target - r.current + r.seniors - r.commits)
     // Aim for a 60/40 mix across the whole room, including returning players.

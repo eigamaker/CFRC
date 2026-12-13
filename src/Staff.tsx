@@ -6,7 +6,7 @@ import { Panel, Meter, useGame } from './ui'
 import { backers, coachStaff, lead, meetBacker, plan, requests, breakdown, priority } from './strategy'
 import { date } from './dates'
 
-export function Needs() {
+export function Needs({ selected, choose }: { selected?: string; choose?: (pos: string) => void }) {
   const { g, go, t, ja } = useGame()
   const team = you(g)
   return (
@@ -15,6 +15,9 @@ export function Needs() {
         <button className="link" onClick={() => go('staff')}>
           HC {team.coach} · {t('Position needs', '補強指示')} <ArrowRight size={14} />
         </button>
+        <span className="needsLegend">
+          {t('Need / Commits / Live offers / Holds', '必要 / 内定 / 受諾可 / 保留')}
+        </span>
         <span>
           {g.year + 1} · {spots(g)} {t('open spots', '空き枠')}
         </span>
@@ -23,13 +26,28 @@ export function Needs() {
         {plan(g).map((r) => (
           <button
             key={r.pos}
+            aria-pressed={selected === P[r.pos]}
+            aria-label={
+              P[r.pos] + ' · ' + r.need + ' / ' + r.commits + ' / ' + r.offers + ' / ' + r.held
+            }
             className={r.need ? 'needed' : ''}
             title={
-              lead(r.pos) + ' · ' + breakdown(team, r, ja) + ' / ' + t('Find prospects', '候補検索')
+              lead(r.pos) +
+              ' · ' +
+              breakdown(team, r, ja) +
+              ' / ' +
+              t('Need · Commits · Live offers · Holds', '必要・内定・受諾可・保留')
             }
-            onClick={() => go(g.day ? 'portal' : 'search', ':' + P[r.pos])}
+            onClick={() =>
+              choose
+                ? choose(selected === P[r.pos] ? '' : P[r.pos])
+                : go(g.day ? 'portal' : 'search', ':' + P[r.pos])
+            }
           >
-            {P[r.pos]} <b>{r.need}</b>
+            {P[r.pos]}{' '}
+            <span className="needCounts">
+              <b>{r.need}</b> / {r.commits} / {r.offers} / {r.held}
+            </span>
           </button>
         ))}
       </div>

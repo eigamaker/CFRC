@@ -29,6 +29,8 @@ export type Page =
   | 'career'
   | 'album'
   | 'world'
+  | 'stats'
+  | 'draft'
 export type View =
   | 'profile'
   | 'offer'
@@ -192,6 +194,12 @@ export function Shell({
 }
 export function Badge({ p }: { p: Player }) {
   const { g, t, ja } = useGame()
+  if (p.blockedBy === g.me && p.chosen < 0)
+    return <span className="pill red">{t('Ruled out', '辞退')}</span>
+  if (p.chosen < 0 && p.due <= (p.portal ? g.day : g.week))
+    return <span className="pill">{t('Closed', '終了')}</span>
+  if (p.chosen < 0 && p.offer >= 0 && p.hold)
+    return <span className="pill held">{t('On hold', '保留')}</span>
   if (p.postponedAt === g.week && p.chosen < 0)
     return (
       <span className="pill red">
