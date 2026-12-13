@@ -1,3 +1,4 @@
+import { evaluator, hasProjection, remoteLimit } from './scouting'
 import { PlayerStats } from './League'
 import { Needs } from './Staff'
 import { potentialRange } from './stats'
@@ -579,6 +580,10 @@ function Report({ p }: { p: Player }) {
   const { g, t, ja } = useGame()
   const room = plan(g)[p.pos]
   const own = p.school >= 0
+  const observer = evaluator(g, p)
+  const observed = hasProjection(p)
+  const complete = p.scout === 100
+  const reelSeen = g.analyzed?.includes(p.id) && !g.films.includes(p.id)
   return (
     <div className="report">
       <h3>
@@ -588,7 +593,12 @@ function Report({ p }: { p: Player }) {
       {!own && (
         <>
           <p>
-            {t('Confidence', '確度')} · {p.scout}%
+            {t('Confidence', '確度')} · {p.scout}% ·{' '}
+            {complete
+              ? t('Verified OVR', 'OVR確定')
+              : observed
+                ? t('In person', '現地視察済み')
+                : t('Preliminary', '暫定')}
           </p>
           <Meter n={p.scout} />
           <div className="projections">
@@ -596,7 +606,8 @@ function Report({ p }: { p: Player }) {
               {t('Current OVR', '現在のOVR')} <b>{range(p)}</b>
             </span>
             <span>
-              {t('Projected peak', '成長後の予測')} <b>{potentialRange(p)}</b>
+              {t('Projected peak', '成長後の予測')}{' '}
+              <b>{observed ? potentialRange(p) : t('Scout first', '視察が必要')}</b>
             </span>
           </div>
         </>
@@ -610,18 +621,34 @@ function Report({ p }: { p: Player }) {
       <p>
         {own
           ? t('Ratings update after offseason development.', 'オフの成長後に評価を更新。')
-          : p.scout >= 45
-            ? +range(p).split('–')[0] > 70
-              ? t(
-                  'Scout: An explosive first step. Worth a closer look.',
-                  '初速が抜群。さらに調査したい。',
-                )
+          : complete
+            ? t(
+                'Current OVR verified. Development and individual skills remain estimates.',
+                '現在のOVRは確定。成長後と個別能力は推定値です。',
+              )
+            : observed
+              ? t('Scout again to narrow both ranges.', '再視察で現在と将来の推定幅を絞れます。')
               : t(
-                  'Scout: Check consistency against better competition.',
-                  '強豪相手の安定感を確認したい。',
-                )
-            : t('Analyze a reel to narrow the projection.', 'リール分析で推定範囲を絞ろう。')}
+                  'Highlights can overstate ability. Only in-person evaluations reveal potential.',
+                  '好プレー集は実力以上に見えることがあります。将来性の推定には実地評価が必要です。',
+                )}
       </p>
+      {!own && !complete && (
+        <p>
+          {observer.role} {t('evaluation', '評価力')} {observer.evaluation} ·{' '}
+          {t('Your skill', 'あなたの評価力')} Lv.{observer.level} · {t('Scout', '視察')} +
+          {Math.min(100 - p.scout, observer.field)}%
+          {p.scout < remoteLimit && (
+            <>
+              {' '}
+              ·{' '}
+              {reelSeen
+                ? t('Reel analyzed', '映像分析済み')
+                : t('Reel', '映像') + ' +' + Math.min(remoteLimit - p.scout, observer.film) + '%'}
+            </>
+          )}
+        </p>
+      )}
       <p>
         {t('Coach fit', '戦術適合度')} · {fit(you(g), p.pos, p)}/100
         <br />
@@ -640,7 +667,21 @@ export function ActButton({ p, a, label }: { p: Player; a: Act; label?: ReactNod
         : locked(g, p, a)
   return (
     <button
-      title={err ? t(...err) : t(en, ja)}
+      title={
+        err
+          ? t(...err)
+          : a === 'film'
+            ? t(
+                'Free · one analysis per reel · 45% limit · current ability only',
+                '無料・映像ごとに1回・上限45%・現在の能力のみ',
+              )
+            : a === 'scout'
+              ? t(
+                  'In person · projects growth · verifies OVR at 100%',
+                  '現地視察・成長予測・100%でOVR確定',
+                )
+              : t(en, ja)
+      }
       disabled={!!err}
       className={'btn ' + (a === 'offer' ? 'gold' : '')}
       onClick={() => {
@@ -659,6 +700,7 @@ export function Profile({ p }: { p: Player }) {
   const { g, t, save, open, ja } = useGame(),
     [tab, setTab] = useState(0),
     [note, set] = useState(p.note || '')
+  const openings = spots(g)
   const height = 69 + (p.id % 9)
   const tracked = g.board.includes(p.id),
     fav = g.starred.includes(p.id),
@@ -667,6 +709,7 @@ export function Profile({ p }: { p: Player }) {
       active &&
       (p.portal ? !!g.day && p.chosen < 0 : g.week < 44) &&
       (p.chosen >= 0 || p.due > (p.portal ? g.day : g.week))
+  const offerError = recruit && !hasOffer(p) ? locked(g, p, 'offer') : null
   const condition = dealBreaker(g, p, g.me, p.offer)
   const known = p.log?.some((e) => e[0].includes('Call player'))
   return (
@@ -953,10 +996,20 @@ export function Profile({ p }: { p: Player }) {
               {g.hours}h · {t('Office', '活動費')} {money(g.expenses)}
             </strong>
             <span>
-              {t('Contacts', '接触回数')} · {p.calls}
+              {offerError
+                ? t(...offerError)
+                : p.portal
+                  ? openings <= 0
+                    ? t('Roster full · hold only', '満員・保留提示のみ')
+                    : openings + t(' open spots · scholarship $0', '枠空き・奨学金提示は無料')
+                  : t('Contacts', '接触回数') + ' · ' + p.calls}
             </span>
             {offerState(g, p) && (
-              <button className="btn holdSwitch" onClick={() => save(setHold(g, p, !p.hold))}>
+              <button
+                className="btn holdSwitch"
+                disabled={!!p.hold && openings <= 0}
+                onClick={() => save(setHold(g, p, !p.hold))}
+              >
                 {p.hold
                   ? t('Activate offer · 1h', '受諾可に変更 · 1時間')
                   : t('Hold offer · −6 interest', '保留に変更 · 関心−6')}
@@ -965,18 +1018,19 @@ export function Profile({ p }: { p: Player }) {
             <Badge p={p} />
           </div>
           <div className="row actions">
-            {(
-              [
-                'scout',
-                'film',
-                'message',
-                'call',
-                'coach',
-                'family',
-                'visit',
-                'camp',
-                ...(!hasOffer(p) ? ['offer'] : ['nil']),
-              ] as Act[]
+            {(p.portal
+              ? (['message', 'call', 'family', !hasOffer(p) ? 'offer' : 'nil'] as Act[])
+              : ([
+                  'scout',
+                  'film',
+                  'message',
+                  'call',
+                  'coach',
+                  'family',
+                  'visit',
+                  'camp',
+                  ...(!hasOffer(p) ? ['offer'] : ['nil']),
+                ] as Act[])
             ).map((a) => (
               <ActButton key={a} a={a} p={p} />
             ))}
@@ -990,10 +1044,11 @@ export function Deal({ p, view }: { p: Player; view: View }) {
   const { t, g, save, close } = useGame(),
     retain = view === 'retain',
     scholarship = view === 'offer',
+    holdOnly = !!p.portal && spots(g) <= 0,
     offer = scholarship || view === 'nil' || retain
   const firstTerm = retain ? minRenewal(g, p) : p.chosen === g.me ? p.term || 1 : 1
   const [amount, set] = useState(retain ? raiseNeeded(g, p) : p.offer > 0 ? p.offer : p.ask),
-    [hold, setPending] = useState(false),
+    [hold, setPending] = useState(holdOnly),
     [pledge, promise] = useState(0),
     [term, years] = useState(retain ? firstTerm : Math.min(eligibleYears(p), p.term || 1))
   const a = view as Act
@@ -1043,9 +1098,18 @@ export function Deal({ p, view }: { p: Player; view: View }) {
                     '在籍し出場資格がある限り継続。奨学金だけで内定を獲得できます。NILは別途任意の契約です。',
                   )}
                 </p>
+                {holdOnly && (
+                  <strong className="down">
+                    {t(
+                      'Roster full. This offer can only be activated if a player leaves before the decision.',
+                      '満員です。決断前に移籍で空き枠が出た場合のみ有効化できます。',
+                    )}
+                  </strong>
+                )}
                 <label>
                   {t('Offer status', 'オファーの状態')}
                   <select
+                    disabled={holdOnly}
                     value={hold ? 'hold' : 'live'}
                     onChange={(e) => setPending(e.target.value === 'hold')}
                   >
@@ -1194,7 +1258,8 @@ export function Deal({ p, view }: { p: Player; view: View }) {
 export function Films() {
   const { g, t, save, ja } = useGame()
   const submissions = g.pool.filter(
-    (p) => g.films.includes(p.id) && p.chosen < 0 && p.due > g.week && g.week < 44 && p.scout < 100,
+    (p) =>
+      g.films.includes(p.id) && p.chosen < 0 && p.due > g.week && g.week < 44 && p.scout < remoteLimit,
   )
   const reports = g.analyzed ?? []
   const process = (players: Player[]) => {
@@ -1212,8 +1277,8 @@ export function Films() {
         <div className="reelHead">
           <span>
             {t(
-              'One hour per reel. Analyze to refine the OVR estimate without adding to your board.',
-              '1件1時間。分析で推定OVRを絞ります。ボードには自動追加しません。',
+              '1h · free · once per reel. Current ability only, up to 45% confidence. Scout in person to project growth.',
+              '映像ごとに1回・1時間・無料。現在の能力のみ、確度上限45%。将来性は現地視察で判明。',
             )}
           </span>
           <button

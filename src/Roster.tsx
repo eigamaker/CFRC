@@ -1,3 +1,4 @@
+import { officeBudget } from './scouting'
 import { onAid, payment, reserved } from './contracts'
 import { useState } from 'react'
 import { ArrowUpDown, ArrowRight } from 'lucide-react'
@@ -101,7 +102,7 @@ export function Roster({ moneyPage = false }) {
               'Office funds cover scouting, travel and visits. Separate from NIL. Annual allocation',
               '活動費はスカウト・出張・訪問用。NILとは別会計。年間活動予算',
             )}{' '}
-            · {money(g.officeCap ?? Math.round(30 + team.rating * 0.9))} · {t('Violations', '違反')}{' '}
+            · {money(g.officeCap ?? officeBudget(team.rating))} · {t('Violations', '違反')}{' '}
             {g.violations ?? 0}
           </small>
           <div className="commitmentsBar">

@@ -1,3 +1,4 @@
+import { estimate } from './scouting'
 import type { Player, Game, Drive } from './engine'
 import { clamp, rnd } from './random'
 
@@ -16,6 +17,12 @@ export type Box = Partial<Record<Metric, number>>
 export type RecordLine = { school: number; games: number; starts: number; box: Box }
 export const groupFor = (pos: number) => [0, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4, 5, 6][pos]
 export const columns = (pos: number) => categories[groupFor(pos)][2]
+// Some metrics appear on multiple tabs. Rank each in its own discipline.
+export function metricGroup(key: Metric) {
+  if (key === 'Carries' || key.startsWith('Rush')) return 1
+  if (key === 'Targets' || key.startsWith('Rec')) return 2
+  return categories.findIndex(([, , keys]) => (keys as readonly Metric[]).includes(key))
+}
 export const primary = (pos: number) => columns(pos)[0]
 export const line = (p: Player): RecordLine => ({
   school: p.school,
@@ -33,9 +40,11 @@ export function seasonRows(g: Game, year: number, group: number, pos = -1) {
   if (year !== g.year && year !== g.year - 1) return rows
   const previous = year === g.year - 1
   function add(p: Player, graduate = false) {
-    if ((pos >= 0 && p.pos !== pos) || !categoryIncludes(group, p.pos)) return
+    if (pos >= 0 && p.pos !== pos) return
     const r = previous && !graduate ? p.previous : p.portal ? { ...line(p), school: p.old! } : line(p)
-    if (r) rows.push({ p, r })
+    if (!r) return
+    const extra = group === 0 ? r.box.Att : group === 1 ? r.box.Carries : group === 2 ? r.box.Targets : 0
+    if (extra || categoryIncludes(group, p.pos)) rows.push({ p, r })
   }
   for (const team of g.teams) for (const p of team.players) add(p)
   if (previous) {
@@ -143,10 +152,7 @@ export function prepSeason(p: Player, seed: number): RecordLine {
 export const ceiling = (p: Player) =>
   Math.min(99, p.talent + Math.round((4 - Math.max(1, p.year)) * Math.max(1, 3 + p.growth * 0.65)))
 export function potentialRange(p: Player) {
-  if (!p.year && !p.scout) return '—'
-  const error = Math.round((100 - p.scout) * 0.14) + 3
-  const center = ceiling(p) + Math.round((rnd(p.id, 501) - 0.5) * error)
-  return Math.max(30, center - error) + '–' + Math.min(99, center + error)
+  return estimate(p, ceiling(p), 'peak')
 }
 
 function add(p: Player | undefined, key: Metric, n = 1) {
@@ -173,7 +179,13 @@ export function recordGame(g: Game, side: number, drives: Drive[], off: Player[]
     for (const [pos, weight] of roles) {
       unit[pos].forEach((p, index) => {
         const ability = clamp(1 + (p.talent - 70) * 0.02, 0.4, 1.65)
-        total += weight * (index < starters[pos] ? 1 : 0.26) * (inverse ? 1 / ability : ability)
+        const usage =
+          pos === 2 && index === 0
+            ? 1.12 + rnd(g.seed, p.id, 768) * 0.64
+            : index < starters[pos]
+              ? 1
+              : 0.26
+        total += weight * usage * (inverse ? 1 / ability : ability)
         athletes.push(p)
         cutoffs.push(total)
       })
@@ -217,7 +229,17 @@ export function recordGame(g: Game, side: number, drives: Drive[], off: Player[]
     ],
     true,
   )
-  const scheme = [0.74, 0.57, 0.48, 0.31][g.teams[side].scheme]
+  const scheme = [0.73, 0.62, 0.53, 0.4][g.teams[side].scheme] + (rnd(g.seed, side, 783) - 0.5) * 0.16
+  const backs = off[1]
+  const qbShare = 0.17 + rnd(g.seed, side, 784) * 0.14 + (scheme < 0.49 ? 0.095 : 0)
+  const leadShare =
+    backs.length < 2
+      ? 1
+      : clamp(
+          0.47 + rnd(g.seed, backs[0].id, 785) * 0.2 + (backs[0].talent - backs[1].talent) * 0.008,
+          0.45,
+          0.8,
+        )
   const k = off[11][0] ?? off[12][0],
     punter = off[12][0] ?? k
   const hasReceivers = off[2].length + off[3].length + off[1].length > 0
@@ -228,46 +250,73 @@ export function recordGame(g: Game, side: number, drives: Drive[], off: Player[]
     const qb = off[0][1] && drive.q === 4 ? off[0][1] : off[0][0]
     const passing = !!(qb && hasReceivers) && (!off[1].length || roll() < scheme)
     const yds = drive.yards
-    const air =
+    const passingYards =
       qb && hasReceivers ? Math.round(yds * (passing ? 0.55 + roll() * 0.45 : roll() * 0.55)) : 0
-    const catches = air ? Math.max(1, Math.round(air / (10 + roll() * 5))) : 0
+    const air = !td && passingYards < 5 ? 0 : passingYards
+    const catches = air ? Math.max(1, Math.round(air / (10.5 + roll() * 4))) : 0
     const attempts = qb && hasReceivers ? catches + Math.floor(roll() * 3) : 0
+    // Divide the drive's passing yards across completions. Outside receivers
+    // get deeper routes while checkdowns to backs gain fewer yards.
+    const targets = Array.from({ length: catches }, receive)
+    const routes = targets.map(
+      (wr, j) =>
+        (wr?.pos === 2 ? 1.3 : wr?.pos === 3 ? 1 : 0.68) *
+        (0.6 + rnd(g.seed, side, g.week, seq, j, 849) * 0.8),
+    )
+    let depth = routes.reduce((total, n) => total + n, 0)
+    let remaining = air
+    const passTD = td && passing && (air === yds || rnd(g.seed, side, g.week, seq, 840) > 0.12)
     for (let j = 0; j < attempts; j++) {
-      const wr = receive()
+      const wr = j < catches ? targets[j] : receive()
       add(qb, 'Att')
       add(wr, 'Targets')
       if (j < catches) {
-        const n = Math.floor(air / catches) + Number(j < air % catches)
+        const n = j === catches - 1 ? remaining : Math.round((remaining * routes[j]) / depth)
+        remaining -= n
+        depth -= routes[j]
         add(qb, 'Cmp')
         add(qb, 'Pass Yds', n)
         add(wr, 'Rec')
         add(wr, 'Rec Yds', n)
-        if (td && passing && !j) {
+        if (passTD && !j) {
           add(qb, 'Pass TD')
           add(wr, 'Rec TD')
         }
       } else if (roll() < 0.37) add(coverage(), 'PBU')
     }
-    const runs = Math.max(1, Math.round((yds - air) / (3 + roll() * 3)))
-    const runner = roll() < 0.16 ? qb : off[1][roll() < 0.76 ? 0 : 1]
-    const rb = runner ?? off[1][0] ?? qb ?? receive()
-    add(rb, 'Carries', runs)
-    add(rb, 'Rush Yds', yds - air)
-    if (td && !passing) add(rb, 'Rush TD')
-    snaps += attempts + runs
-    for (let j = 0; j < runs + catches - Number(td); j++) {
-      const defender = tackle()
-      add(defender, 'TKL')
-      if (roll() < 0.073) add(defender, 'TFL')
-    }
     const rusher = rush()
     const pressure = clamp(0.07 + ((rusher?.talent ?? 70) - 70) * 0.0013, 0.025, 0.105)
-    if (rusher && roll() < 1 - (1 - pressure) ** attempts) {
+    let ground = yds - air
+    if (rusher && qb && roll() < 1 - (1 - pressure) ** attempts) {
+      // College rushing totals include sacks. Preserve net drive yards.
+      const loss = 3 + Math.floor(roll() * 7)
+      add(qb, 'Carries')
+      add(qb, 'Rush Yds', -loss)
+      ground += loss
       snaps++
       add(rusher, 'Sacks')
       add(rusher, 'TKL')
       add(rusher, 'TFL')
       add(beaten(), 'Sacks allowed')
+    }
+    const runs = ground ? Math.max(1, Math.round(ground / (4.9 + roll() * 2))) : 0
+    for (let j = 0; j < runs; j++) {
+      const back = roll() < leadShare ? backs[0] : backs[2] && roll() < 0.3 ? backs[2] : backs[1]
+      const runner = (roll() < qbShare ? qb : back) ?? backs[0] ?? qb ?? receive()
+      const gain =
+        j === runs - 1
+          ? ground
+          : Math.min(ground, Math.round((ground / (runs - j)) * (0.3 + roll() * 1.4)))
+      add(runner, 'Carries')
+      add(runner, 'Rush Yds', gain)
+      if (td && !passTD && !j) add(runner, 'Rush TD')
+      ground -= gain
+    }
+    snaps += attempts + runs
+    for (let j = 0; j < runs + catches - Number(td); j++) {
+      const defender = tackle()
+      add(defender, 'TKL')
+      if (roll() < 0.073) add(defender, 'TFL')
     }
     add(block(), 'Pancakes')
     if (td) add(k, 'XP')

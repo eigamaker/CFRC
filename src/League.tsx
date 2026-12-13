@@ -6,7 +6,7 @@ import {
   seasonRows,
   columns,
   draftBoard,
-  groupFor,
+  metricGroup,
   line,
   prepSeason,
   type Metric,
@@ -26,10 +26,17 @@ export function PlayerStats({ p }: { p: Player }) {
       : (p.proSeason ?? g.year) - 1
     : g.year
   function row(name: string, r: RecordLine, year?: number) {
-    const rows = year && r.games ? seasonRows(g, year, groupFor(p.pos)) : []
-    const showRank = rows.some((q) => q.p.id === p.id)
+    const groups = new Map<number, ReturnType<typeof seasonRows>>()
+    function rankOf(k: Metric) {
+      if (!year || !r.games || !r.box[k]) return
+      const group = metricGroup(k)
+      const rows = groups.get(group) ?? seasonRows(g, year, group)
+      groups.set(group, rows)
+      if (rows.some((q) => q.p.id === p.id)) return nationalRanks(rows, k).get(r.box[k])
+    }
     const keys: Metric[] = [...columns(p.pos)]
-    if (p.pos === 0) keys.push('Carries')
+    for (const metric of Object.keys(r.box) as Metric[]) if (!keys.includes(metric)) keys.push(metric)
+    if (p.pos === 0 && !keys.includes('Carries')) keys.push('Carries')
     return (
       <section className="statCard">
         <h3>
@@ -38,7 +45,7 @@ export function PlayerStats({ p }: { p: Player }) {
         <div className="statCells">
           {keys.map((k) => {
             const n = r.box[k] ?? 0
-            const rank = showRank && n ? nationalRanks(rows, k).get(n) : undefined
+            const rank = rankOf(k)
             return (
               <div key={k}>
                 <small>{k}</small>

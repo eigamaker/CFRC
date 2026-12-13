@@ -1,3 +1,4 @@
+import { estimate, evaluate, officeBudget, remoteLimit } from './scouting'
 import { recruiters, seasonReview, type Skills, type Review } from './recruiter'
 import { starters, recordGame, line, primary, draftBoard, type Box, type RecordLine } from './stats'
 import { hasOffer, eligibleYears, minRenewal, payment, renewalCost } from './contracts'
@@ -11,7 +12,6 @@ import {
   pipeline,
   targets,
   fitsRequest,
-  lead,
   turn,
   settleBackers,
   staffBrief,
@@ -57,6 +57,8 @@ export interface Player {
   interest: number
   trend: number
   scout: number
+  precision?: number
+  inPerson?: boolean
   scholarship?: boolean
   renewal?: number
   signedTerm?: number
@@ -326,7 +328,7 @@ function kickoffLeads(g: Game) {
   g.pool = [...targets, ...g.pool.filter((p) => !selected.has(p))]
   g.board = []
   g.analyzed = []
-  for (const p of targets.slice(0, 6)) p.scout = 30 + Math.floor(rnd(g.seed, p.id, 52) * 49)
+  for (const p of targets.slice(0, 6)) p.scout = 20 + Math.floor(rnd(g.seed, p.id, 52) * 21)
   g.demand = targets[2].id
   const submissions = g.pool.filter((p) => !selected.has(p) && !p.dad && p.stars <= 3)
   const films = shuffled(submissions, g.seed, g.year, 53).slice(0, 3)
@@ -475,7 +477,7 @@ function schedule(g: Game) {
 function kickoff(g: Game) {
   generate(g)
   g.hours = hours(g)
-  g.expenses = g.officeCap = Math.round(30 + you(g).rating * 0.9)
+  g.expenses = g.officeCap = officeBudget(you(g).rating)
   g.games = []
   g.playoffs = []
   g.jobs = []
@@ -715,13 +717,19 @@ export function locked(
       return ['Recruitment closed', '募集終了']
     if (p.chosen < 0 && p.due <= (p.portal ? g.day : g.week)) return ['Deadline passed', '期限終了']
     if ((a === 'film' || a === 'scout') && p.scout >= 100) return ['Fully evaluated', '評価完了']
+    if (a === 'film') {
+      if (p.scout >= remoteLimit)
+        return ['Scout in person for a deeper report', '詳細な評価には現地視察が必要です']
+      if (g.analyzed?.includes(p.id) && !g.films.includes(p.id))
+        return ['Already analyzed · await new footage', '分析済み・新しい映像を待ってください']
+    }
     if (a === 'offer' && (p.chosen === g.me || hasOffer(p)))
       return ['Scholarship already offered', '奨学金は提示済み']
     if (a === 'offer' && value !== 0) return ['Use a separate NIL proposal', 'NILは別途提示してください']
     if ((a === 'nil' || a === 'offer') && p.blockedBy === g.me)
       return ['Ruled us out over playing time', '出場機会を理由に辞退']
     if (a === 'nil' && !hasOffer(p)) return ['Offer a scholarship first', '先に奨学金を提示してください']
-    if ((a === 'nil' || a === 'offer') && p.chosen !== g.me && spots(g) <= 0)
+    if ((a === 'nil' || a === 'offer') && !p.portal && p.chosen !== g.me && spots(g) <= 0)
       return ['No roster space', '空き枠なし']
     if (a === 'nil') {
       if (!Number.isSafeInteger(value) || value <= 0)
@@ -750,7 +758,8 @@ export function locked(
     if (a === 'family' && p.met) return ['Already visited', '訪問済み']
   }
   const [h, c] = actions[a]
-  if (g.hours < h || g.expenses < c) return ['Not enough hours or travel funds', '時間または経費不足']
+  if (g.hours < h) return ['Not enough hours', '残り時間が不足しています']
+  if (c && g.expenses < c) return ['Insufficient office funds', '活動予算が不足しています']
   return null
 }
 // Treat the selection as a queue. Preview and execution use identical limits.
@@ -806,17 +815,9 @@ export function act(
   if (p.chosen >= 0 && p.chosen !== g.me && !['film', 'scout'].includes(a)) p.challenge = true
   let change = 0
   if (a === 'film' || a === 'scout') {
-    const coach = coachStaff(g).find((c) => c.role === lead(p.pos))!
-    p.scout = clamp(
-      p.scout +
-        coach.scout +
-        (g.skills?.evaluation ?? 0) * 3 +
-        (a === 'film' ? 18 : 32) +
-        (g.bg === 2 ? 6 : 0) +
-        (g.staff.includes(p.state) ? 10 : 0),
-    )
-    if (a === 'film' || p.scout === 100) g.films = g.films.filter((id) => id !== p.id)
+    evaluate(g, p, a === 'scout')
     if (a === 'film') {
+      g.films = g.films.filter((id) => id !== p.id)
       g.analyzed = [p.id, ...(g.analyzed ?? []).filter((id) => id !== p.id)]
       const result: Pair = [
         p.name + ' · ' + range(p) + ' OVR · ' + p.scout + '% confidence',
@@ -828,7 +829,7 @@ export function act(
   }
   if (a === 'camp') p.camp = true
   if (a === 'coach') {
-    p.scout = clamp(p.scout + 12)
+    evaluate(g, p, false, 12)
     change = g.bg === 1 ? 5 : 2
     g.pipeline[p.state] = clamp((g.pipeline[p.state] || 0) + 1, -12, 15)
   }
@@ -858,6 +859,7 @@ export function act(
     if (a === 'visit') p.visit = value + 1
   }
   if (a === 'offer') {
+    if (p.portal && spots(g) <= 0) hold = true
     p.hold = hold
     change = (p.offer < 0 ? 8 : 0) + (pledge && !p.pledge ? 9 : 0) + (g.bg === 3 ? 4 : 0)
     if (hold) change = Math.min(3, change)
@@ -1138,11 +1140,7 @@ export function forecast(g: Game, p: Player) {
 export const ability = (p: Player, i: number) =>
   clamp(p.talent + (i < 0 ? 0 : Math.round(rnd(p.id, 31, i) * 24 - 10)))
 export function range(p: Player, i = -1) {
-  const v = ability(p, i)
-  if ((p.portal || p.scout === 100) && i < 0) return String(v)
-  const spread = Math.ceil((100 - p.scout) * 0.18) + 2
-  const anchor = Math.round(v + (rnd(p.id, i, 14) - 0.5) * spread)
-  return p.scout || p.year ? clamp(anchor - spread) + '–' + clamp(anchor + spread) : '—'
+  return estimate(p, ability(p, i), i)
 }
 export const momentNames = [
   ['Hat ceremony', '帽子を選ぶ瞬間'],
@@ -1466,7 +1464,7 @@ function simulateDrives(g: Game, m: Match) {
     const edge = clamp((offense.power - defense.power) * 0.007 + (side === m.a ? 0.023 : 0), -0.19, 0.27)
     const pts = roll < 0.255 + edge ? 7 : roll < 0.408 + edge ? 3 : 0
     const yards = Math.floor(
-      (pts === 7 ? 61 : pts ? 39 : 3) + rnd(g.seed, g.year, g.week, i, side, 14) * (pts ? 32 : 37),
+      (pts === 7 ? 54 : pts ? 28 : 0) + rnd(g.seed, g.year, g.week, i, side, 14) * (pts ? 32 : 26),
     )
     plays.push({ side, q: Math.floor(i / 6) + 1, yards, pts })
     if (side === m.a) m.home += pts
@@ -1492,6 +1490,21 @@ function simMatch(g: Game, m: Match) {
   const onField = [a, b].map((t) => {
     const groups = P.map(() => [] as Player[])
     for (const p of t.players) groups[p.pos].push(p)
+    // Cross-train reserves for this game only. A full roster can still be
+    // missing a QB after graduation, or lose its last healthy one to injury.
+    const minimum = (pos: number) => (pos === 1 ? 2 : starters[pos])
+    for (const pos of [0, 1, 2]) {
+      let healthy = groups[pos].filter((p) => !p.injury).length
+      while (healthy < minimum(pos)) {
+        const source = [2, 3, 1, 9, 10, 0].find(
+          (i) => i !== pos && groups[i].filter((p) => !p.injury).length > minimum(i),
+        )
+        if (source === undefined) break
+        const room = groups[source].sort((a, b) => grade(b, t) - grade(a, t))
+        groups[pos].push(room.splice(minimum(source), 1)[0])
+        healthy++
+      }
+    }
     return groups.map((room, pos) =>
       room
         .sort((a, b) => grade(b, t) - grade(a, t))
@@ -1502,7 +1515,12 @@ function simMatch(g: Game, m: Match) {
           }
           const starter = i < starters[pos],
             r = rnd(g.seed, p.id, g.year, g.week)
-          if (!starter && (pos >= 11 || i >= starters[pos] * 2 || r < (pos === 0 ? 0.85 : 0.5)))
+          if (
+            !starter &&
+            (pos === 1
+              ? i >= 3 || (i === 2 && r < 0.4)
+              : pos >= 11 || i >= starters[pos] * 2 || r < (pos === 0 ? 0.85 : 0.5))
+          )
             return false
           p.games++
           if (starter) p.starts++
@@ -1685,8 +1703,10 @@ export function raiseNeeded(g: Game, p: Player) {
     Math.floor((p.ask * 0.08 + 5) * (p.promised === -1 ? 2 : 1) * (p.deal && p.deal > g.year ? 0.4 : 1)),
   )
 }
-function openPortal(g: Game) {
-  g.day = 1
+function portalEntries(g: Game) {
+  // Most players enter immediately. Later departures open real spots for
+  // conditional offers, without cutting anyone or exceeding the roster limit.
+  if (g.day > rules.days - 2) return
   g.teams.forEach((t, i) => {
     t.players = t.players.filter((p) => {
       if (
@@ -1694,6 +1714,9 @@ function openPortal(g: Game) {
         rnd(p.id, g.seed, g.year, 8) * 100 >= risk(p) * 0.16 * (p.deal && p.deal > g.year ? 0.5 : 1)
       )
         return true
+      const openingDay = rnd(p.id, g.seed, g.year, 876) < 0.65
+      const entryDay = openingDay ? 1 : 2 + Math.floor(rnd(p.id, g.seed, g.year, 877) * (rules.days - 3))
+      if (g.day !== entryDay) return true
       t.used -= payment(g, p, 1)
       delete p.deal
       delete p.renewal
@@ -1731,7 +1754,7 @@ function openPortal(g: Game) {
       p.retained = false
       p.visit = 0
       p.met = 0
-      p.due = 3 + (p.id % 8)
+      p.due = g.day + 2 + (p.id % (rules.days - g.day - 1))
       p.interest = 40 + (p.id % 25)
       p.ask = Math.max(20, Math.round(p.nil * 1.15))
       p.rivals = []
@@ -1743,12 +1766,16 @@ function openPortal(g: Game) {
       return false
     })
   })
-  report(
-    g,
-    'portal',
-    ['Portal opens for 10 days', '10日間の移籍市場が開幕'],
-    ['Make your bids before individual deadlines.', '期限までにオファーしよう。'],
-  )
+  if (g.day === 1)
+    report(
+      g,
+      'portal',
+      ['Portal opens for 10 days', '10日間の移籍市場が開幕'],
+      [
+        'New transfers arrive through day 8. Activate holds before each decision if space opens.',
+        '8日目まで追加の移籍があります。空き枠が出たら決断前に保留を解除しましょう。',
+      ],
+    )
 }
 function resolvePromise(g: Game, p: Player) {
   const ok = p.pledge === 1 ? p.games >= 4 : p.pledge === 2 ? p.starts >= 1 : p.nil >= p.offer
@@ -1967,6 +1994,7 @@ export function changeJob(g: Game, i: number) {
   if (!g.jobs.includes(i)) return
   const previous = g.me
   g.me = i
+  g.expenses = g.officeCap = officeBudget(you(g).rating)
   g.boost = you(g).patronPaid ?? 0
   g.demand = g.pool.find((p) => p.chosen < 0 && p.due > g.week && !p.portal && p.stars >= 3)?.id ?? 0
   const staff = coachStaff(g)
@@ -2010,7 +2038,8 @@ export function advance(g: Game) {
     g.week++
     g.day = 0
   }
-  if (g.week === 49 && !wasDay) openPortal(g)
+  if (g.week === rules.portal && !wasDay) g.day = 1
+  if (g.day) portalEntries(g)
   if (g.week === 50) {
     const result = seasonReview(g)
     if (result)
@@ -2082,13 +2111,13 @@ export function advance(g: Game) {
         (p) =>
           p.chosen < 0 &&
           p.due > g.week &&
-          p.stars <= 3 &&
-          p.scout < 100 &&
-          !g.films.includes(p.id) &&
-          !g.analyzed?.includes(p.id),
+          (p.stars <= 3 || board.has(p.id)) &&
+          p.scout < remoteLimit &&
+          !g.films.includes(p.id),
       )
       if (submissions.length) {
-        const p = pick(submissions, rnd(g.seed, g.year, g.week, 54))
+        const followups = submissions.filter((p) => board.has(p.id) && g.analyzed?.includes(p.id))
+        const p = pick(followups.length ? followups : submissions, rnd(g.seed, g.year, g.week, 54))
         g.films.push(p.id)
         report(
           g,
@@ -2130,7 +2159,7 @@ export function advance(g: Game) {
     }
     if (board.has(p.id) || hasOffer(p) || p.camp || g.starred.includes(p.id)) {
       if (p.camp && g.week === 20) {
-        p.scout = 100
+        evaluate(g, p, true, 100)
         p.interest = clamp(p.interest + 12)
         report(
           g,
@@ -2179,7 +2208,7 @@ export function advance(g: Game) {
     )
     for (const id of g.board.filter((id) => open.has(id)).slice(0, 4)) {
       const p = open.get(id)!
-      if (p.scout < 65) act(g, p, 'film')
+      if (!locked(g, p, 'film')) act(g, p, 'film')
       else if (p.interest < 85) act(g, p, 'message')
     }
   }

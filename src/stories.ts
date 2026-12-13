@@ -1,3 +1,4 @@
+import { evaluate } from './scouting'
 import type { Game, Player, Story, Pair } from './engine'
 import { clamp, memo, report, you } from './engine'
 type Topic = 'reconsider' | 'film' | 'visit' | 'family' | 'nil' | 'promise' | 'mentor'
@@ -8,6 +9,7 @@ type Choice = {
   interest: number
   trust: number
   scout: number
+  inPerson: boolean
 }
 const option = (
   label: Pair,
@@ -16,7 +18,8 @@ const option = (
   interest: number,
   trust: number,
   scout = 0,
-): Choice => ({ label, hours, cost, interest, trust, scout })
+  inPerson = false,
+): Choice => ({ label, hours, cost, interest, trust, scout, inPerson })
 export const situations: Record<Topic, { title: Pair; message: Pair; choices: Choice[] }> = {
   reconsider: {
     title: ['A message from Mom', '母親からの連絡'],
@@ -42,7 +45,7 @@ export const situations: Record<Topic, { title: Pair; message: Pair; choices: Ch
       '映像では抜群の切れ味。ポジションコーチは対戦相手が弱いと指摘。どこまで調査しますか？',
     ],
     choices: [
-      option(['Send a regional scout to practice', '地域スカウトを練習に派遣'], 2, 2, 2, 0, 35),
+      option(['Send a regional scout to practice', '地域スカウトを練習に派遣'], 2, 2, 2, 0, 35, true),
       option(['Call the player and invite more tape', '本人に連絡して追加映像を依頼'], 1, 0, 7, 0, 8),
     ],
   },
@@ -54,7 +57,7 @@ export const situations: Record<Topic, { title: Pair; message: Pair; choices: Ch
     ],
     choices: [
       option(['Bring the family to campus', '家族をキャンパスに招待'], 3, 5, 16, 2),
-      option(['Book a private workout', '個別測定を設定'], 2, 1, 3, 0, 40),
+      option(['Book a private workout', '個別測定を設定'], 2, 1, 3, 0, 40, true),
     ],
   },
   family: {
@@ -147,7 +150,7 @@ export function respond(g: Game, p: Player, e: Story, n: number): Pair {
   g.hours -= choice.hours
   g.expenses -= choice.cost
   g.trust = clamp(g.trust + choice.trust)
-  p.scout = clamp(p.scout + choice.scout)
+  if (choice.scout) evaluate(g, p, choice.inPerson, choice.scout)
   p.interest = clamp(p.interest + choice.interest)
   if (e.topic === 'mentor' && n === 0) p.retained = true
   if (e.topic === 'family') p.met = choice === situations.family.choices[0] ? 2 : 1
