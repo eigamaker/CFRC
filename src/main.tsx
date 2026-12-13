@@ -1,3 +1,6 @@
+import { summarize } from './weekly'
+import { WeekReport } from './WeekReport'
+import { restoreRecruiting } from './classRatings'
 import { Draft, Leaders } from './League'
 import { restoreContracts } from './contracts'
 import { Needs, Staff, Boosters } from './Staff'
@@ -239,7 +242,7 @@ function App({
   changeLang: () => void
   newCareer: (g: Game) => void
 }) {
-  const [g, replace] = useState(() => restoreContracts(initial))
+  const [g, replace] = useState(() => restoreRecruiting(restoreContracts(initial)))
   const t = (a: string, b: string) => (ja ? b : a)
   const [page, pageTo] = useState<Page>('office'),
     [filter, select] = useState(''),
@@ -286,6 +289,7 @@ function App({
     if (view) modal((a) => a.slice(0, -1))
     else if (g.queue.length) {
       g.queue.shift()
+      if (!g.queue.length && g.lastWeek) open('recap')
       save()
     } else {
       toggle(false)
@@ -301,7 +305,7 @@ function App({
     window.scrollTo(0, 0)
   }
   function start(data: Game) {
-    replace(restoreContracts(data))
+    replace(restoreRecruiting(restoreContracts(data)))
     persist(data)
     go('office')
   }
@@ -326,10 +330,12 @@ function App({
     worker.current ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
     worker.current.onmessage = ({ data }: { data: Game }) => {
       work(false)
+      data.lastWeek = summarize(g, data)
       replace(data)
       persist(data)
       ping(!!data.queue.length)
       if (data.fired) go('career')
+      if (!data.queue.length) open('recap')
     }
     worker.current.onerror = () => {
       work(false)
@@ -535,6 +541,9 @@ function App({
                 </button>
                 {more && (
                   <div className="pop">
+                    {g.lastWeek && (
+                      <button onClick={() => open('recap')}>{t('Last report', '前回のレポート')}</button>
+                    )}
                     <button onClick={() => advance(4)}>{t('Up to 4 weeks', '最大4週')}</button>
                     <button onClick={() => advance(62)}>{t('Next key date', '次のイベント')}</button>
                   </div>
@@ -651,6 +660,8 @@ function App({
               </button>
             </div>
           </Shell>
+        ) : v === 'recap' && g.lastWeek ? (
+          <WeekReport report={g.lastWeek} />
         ) : v === 'story' && e ? (
           <Shell title={t(...e.title)}>
             <div className="pad">

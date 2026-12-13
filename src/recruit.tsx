@@ -1,7 +1,7 @@
-import { evaluator, hasProjection, remoteLimit } from './scouting'
+import { evaluator, hasProjection, observedInPerson } from './scouting'
 import { PlayerStats } from './League'
 import { Needs } from './Staff'
-import { potentialRange } from './stats'
+import { filmComparison, potentialRange } from './stats'
 import {
   dealBreaker,
   batchPlan,
@@ -41,6 +41,7 @@ import {
 import {
   actions,
   act,
+  time,
   locked,
   forecast,
   raiseNeeded,
@@ -164,8 +165,9 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
   const orders = page === 'board' ? priorityOrder(g) : new Map<number, number[]>()
   const picked = sel.map((n) => map.get(n)!).filter(Boolean)
   const scouting = batchPlan(g, picked, 'scout'),
+    reels = batchPlan(g, picked, 'film'),
     messages = batchPlan(g, picked, 'message')
-  function batch(a: 'scout' | 'message' | 'board') {
+  function batch(a: 'scout' | 'film' | 'message' | 'board') {
     if (a === 'board') {
       const added = picked.filter((p) => !g.board.includes(p.id))
       g.board.push(...added.map((p) => p.id))
@@ -177,8 +179,14 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
     const spend = ' · −' + hours + 'h' + (cost ? ' / −' + money(cost) : '')
     const count = queue.length + '/' + picked.length
     save([
-      count + (a === 'scout' ? ' scouted' : ' messaged') + spend + (reason ? ' · ' + reason[0] : ''),
-      count + (a === 'scout' ? '人を調査' : '人に連絡') + spend + (reason ? ' · ' + reason[1] : ''),
+      count +
+        (a === 'scout' ? ' scouted' : a === 'film' ? ' reels analyzed' : ' messaged') +
+        spend +
+        (reason ? ' · ' + reason[0] : ''),
+      count +
+        (a === 'scout' ? '人を調査' : a === 'film' ? '件の映像を分析' : '人に連絡') +
+        spend +
+        (reason ? ' · ' + reason[1] : ''),
     ])
     select(skipped.map((p) => p.id))
   }
@@ -320,6 +328,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
               {(
                 [
                   ['scout', scouting],
+                  ['film', reels],
                   ['message', messages],
                 ] as const
               ).map(([action, plan]) => (
@@ -331,7 +340,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
                   title={plan.reason ? t(...plan.reason) : undefined}
                 >
                   {t(actions[action][2], actions[action][3])} {plan.queue.length}/{picked.length} ·{' '}
-                  {plan.hours}h{plan.cost ? ' / ' + money(plan.cost) : ''}
+                  {plan.hours}h{plan.cost ? ' / ' + money(plan.cost) : action === 'film' ? ' / $0' : ''}
                 </button>
               ))}
               {scouting.reason && (
@@ -583,7 +592,8 @@ function Report({ p }: { p: Player }) {
   const observer = evaluator(g, p)
   const observed = hasProjection(p)
   const complete = p.scout === 100
-  const reelSeen = g.analyzed?.includes(p.id) && !g.films.includes(p.id)
+  const reelSeen = p.filmTurn === time(g)
+  const comparison = filmComparison(g, p)
   return (
     <div className="report">
       <h3>
@@ -596,9 +606,11 @@ function Report({ p }: { p: Player }) {
             {t('Confidence', '確度')} · {p.scout}% ·{' '}
             {complete
               ? t('Verified OVR', 'OVR確定')
-              : observed
+              : observedInPerson(p)
                 ? t('In person', '現地視察済み')
-                : t('Preliminary', '暫定')}
+                : comparison
+                  ? t('Film study', '映像評価')
+                  : t('Preliminary', '暫定')}
           </p>
           <Meter n={p.scout} />
           <div className="projections">
@@ -607,7 +619,7 @@ function Report({ p }: { p: Player }) {
             </span>
             <span>
               {t('Projected peak', '成長後の予測')}{' '}
-              <b>{observed ? potentialRange(p) : t('Scout first', '視察が必要')}</b>
+              <b>{observed ? potentialRange(p) : t('Analyze or scout', '映像分析か視察')}</b>
             </span>
           </div>
         </>
@@ -618,35 +630,44 @@ function Report({ p }: { p: Player }) {
           <b>{own ? ability(p, i) : p.scout < (i + 1) * 10 ? '?' : range(p, i)}</b>
         </div>
       ))}
-      <p>
-        {own
-          ? t('Ratings update after offseason development.', 'オフの成長後に評価を更新。')
-          : complete
-            ? t(
-                'Current OVR verified. Development and individual skills remain estimates.',
-                '現在のOVRは確定。成長後と個別能力は推定値です。',
-              )
-            : observed
-              ? t('Scout again to narrow both ranges.', '再視察で現在と将来の推定幅を絞れます。')
-              : t(
-                  'Highlights can overstate ability. Only in-person evaluations reveal potential.',
-                  '好プレー集は実力以上に見えることがあります。将来性の推定には実地評価が必要です。',
-                )}
-      </p>
-      {!own && !complete && (
+      {comparison && (
+        <div className="filmRead">
+          <b>{t('FILM', '映像分析')}</b> HS {comparison.metric}
+          {t('/game', ' / 試合')} · {P[p.pos]}{' '}
+          <strong>
+            #{comparison.rank} / {comparison.total}
+          </strong>
+        </div>
+      )}
+      {own ? (
+        <p>{t('Ratings update after offseason development.', 'オフの成長後に評価を更新。')}</p>
+      ) : complete ? (
+        <p>
+          {t(
+            'OVR verified. Individual skills and growth remain estimates.',
+            'OVRは確定。個別能力と成長は推定値です。',
+          )}
+        </p>
+      ) : (
         <p>
           {observer.role} {t('evaluation', '評価力')} {observer.evaluation} ·{' '}
           {t('Your skill', 'あなたの評価力')} Lv.{observer.level} · {t('Scout', '視察')} +
-          {Math.min(100 - p.scout, observer.field)}%
-          {p.scout < remoteLimit && (
-            <>
-              {' '}
-              ·{' '}
-              {reelSeen
-                ? t('Reel analyzed', '映像分析済み')
-                : t('Reel', '映像') + ' +' + Math.min(remoteLimit - p.scout, observer.film) + '%'}
-            </>
-          )}
+          {Math.min(100 - p.scout, observer.field)}% ·{' '}
+          {reelSeen
+            ? t('More film next week', '来週再分析可')
+            : t('Reel', '映像') + ' +' + Math.min(100 - p.scout, observer.film) + '%'}
+          <br />
+          {!comparison
+            ? t(
+                'Analyze free for projected peak and HS production rank.',
+                '無料の映像分析で成長予測と高校成績の順位を確認。',
+              )
+            : !observedInPerson(p)
+              ? t(
+                  'Highlights can flatter. Scout for tighter estimates.',
+                  '好プレーの偏りあり。現地視察で精度が上がります。',
+                )
+              : t('Film and field reports combined.', '映像分析と現地視察を統合済み。')}
         </p>
       )}
       <p>
@@ -672,8 +693,8 @@ export function ActButton({ p, a, label }: { p: Player; a: Act; label?: ReactNod
           ? t(...err)
           : a === 'film'
             ? t(
-                'Free · one analysis per reel · 45% limit · current ability only',
-                '無料・映像ごとに1回・上限45%・現在の能力のみ',
+                'Free · once per week · project growth, rank HS production and finish to 100%',
+                '週1回無料・将来性・高校成績順位・確度100%まで分析可能',
               )
             : a === 'scout'
               ? t(
@@ -691,7 +712,7 @@ export function ActButton({ p, a, label }: { p: Player; a: Act; label?: ReactNod
     >
       {label || (a === 'nil' && p.offer > 0 ? t('Revise NIL', 'NIL再提示') : t(en, ja))}{' '}
       <small>
-        {h}h{c ? ' / $' + c + 'K' : ''}
+        {h}h{c ? ' / $' + c + 'K' : a === 'film' ? ' / $0' : ''}
       </small>
     </button>
   )
@@ -1258,9 +1279,9 @@ export function Deal({ p, view }: { p: Player; view: View }) {
 export function Films() {
   const { g, t, save, ja } = useGame()
   const submissions = g.pool.filter(
-    (p) =>
-      g.films.includes(p.id) && p.chosen < 0 && p.due > g.week && g.week < 44 && p.scout < remoteLimit,
+    (p) => g.films.includes(p.id) && p.chosen < 0 && p.due > g.week && g.week < 44 && p.scout < 100,
   )
+  const byId = new Map(g.pool.map((p) => [p.id, p]))
   const reports = g.analyzed ?? []
   const process = (players: Player[]) => {
     const done: number[] = []
@@ -1277,8 +1298,8 @@ export function Films() {
         <div className="reelHead">
           <span>
             {t(
-              '1h · free · once per reel. Current ability only, up to 45% confidence. Scout in person to project growth.',
-              '映像ごとに1回・1時間・無料。現在の能力のみ、確度上限45%。将来性は現地視察で判明。',
+              '1h · $0 · once per player each week. Project growth, compare HS production and finish to 100%.',
+              '選手ごとに週1回・1時間・無料。成長予測と高校成績順位を確認でき、確度100%まで分析できます。',
             )}
           </span>
           <button
@@ -1317,17 +1338,33 @@ export function Films() {
       {!!reports.length && (
         <Panel title={t('Analysis results', '分析結果')}>
           {reports
-            .map((id) => g.pool.find((p) => p.id === id))
+            .map((id) => byId.get(id))
             .map(
               (p) =>
                 p && (
                   <div key={p.id} className="reelRow">
                     <Person p={p} />
                     <Stars n={p.stars} />
-                    <span>{playerStyle(p, ja)}</span>
-                    <b>OVR {range(p)}</b>
+                    <span>
+                      HS {stat(p.pos)}
+                      {t('/game', ' / 試合')}
+                      <br />
+                      <b>
+                        {P[p.pos]} #{filmComparison(g, p)?.rank ?? '—'}
+                      </b>
+                    </span>
+                    <b>
+                      OVR {range(p)}
+                      <br />
+                      POT {potentialRange(p)}
+                    </b>
                     <span>
                       {t('Confidence', '確度')} {p.scout}%
+                      {!locked(g, p, 'film') && (
+                        <button className="link" onClick={() => process([p])}>
+                          {t('Analyze · 1h', '再分析 · 1時間')}
+                        </button>
+                      )}
                     </span>
                     <button
                       className="btn"

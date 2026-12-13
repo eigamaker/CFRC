@@ -2,11 +2,11 @@ import type { Game, Player } from './engine'
 import { clamp, rnd } from './random'
 import { coachStaff, lead } from './strategy'
 
-export const remoteLimit = 45
+const referenceLimit = 45
 
 // In thousands. The office allocation resets at kickoff, independently of NIL.
 export const officeBudget = (rating: number) =>
-  Math.round(25 + 140 * (clamp(rating - 40, 0, 60) / 60) ** 1.55)
+  Math.round(25 + 300 * (clamp(rating - 40, 0, 60) / 60) ** 1.55)
 
 export function evaluator(g: Game, p: Player) {
   const coach = coachStaff(g).find((c) => c.role === lead(p.pos))!
@@ -27,28 +27,48 @@ export function evaluator(g: Game, p: Player) {
 export function evaluate(g: Game, p: Player, field: boolean, gain?: number) {
   const observer = evaluator(g, p)
   const amount = gain ?? (field ? observer.field : observer.film)
-  const next = Math.min(field ? 100 : remoteLimit, p.scout + amount)
+  // Only reference calls have a ceiling. A weekly film review can finish
+  // an evaluation without any travel, including after an in-person visit.
+  const film = !field && gain === undefined
+  const next = Math.min(field || film ? 100 : referenceLimit, p.scout + amount)
   if (next <= p.scout) return
   if (field || !p.inPerson) p.precision = Math.max(p.precision ?? 0, observer.precision)
   if (field) p.inPerson = true
   p.scout = next
-  if (p.scout >= remoteLimit) g.films = g.films.filter((id) => id !== p.id)
+  if (p.scout >= 100) g.films = g.films.filter((id) => id !== p.id)
 }
 
-export const hasProjection = (p: Player) => !!p.year || !!p.inPerson || p.scout > remoteLimit
+export const observedInPerson = (p: Player) =>
+  !!p.year || !!p.inPerson || (p.filmTurn === undefined && p.scout > referenceLimit)
+export const hasProjection = (p: Player) => observedInPerson(p) || p.filmTurn !== undefined
 
-export function estimate(p: Player, value: number, key: number | 'peak') {
-  const field = hasProjection(p)
+function bounds(p: Player, value: number, key: number | 'peak') {
+  const field = observedInPerson(p)
   const peak = key === 'peak'
-  if ((peak && !field) || (!p.year && !p.scout)) return '—'
-  if (key === -1 && (p.portal || p.scout === 100)) return String(value)
   const uncertainty = (100 - (p.precision ?? 50)) / 100
   const spread = Math.round(
-    (peak ? 3 : 2) + (100 - p.scout) * (field ? 0.105 : 0.15) + uncertainty * (field ? 4 : 8),
+    (field ? 0 : 1) +
+      (peak ? 3 : 2) +
+      (100 - p.scout) * (field ? 0.075 : 0.1) +
+      uncertainty * (field ? 3 : 6),
   )
-  // Highlight selections skew optimistic. A stable error avoids rerolling
-  // the same report when switching views or reloading the save.
+  // Stable noise keeps the same report across views and save reloads.
   const noise = rnd(p.id, peak ? 501 : key, 14) - 0.5
-  const center = value + Math.round((noise + (field ? 0 : 0.32)) * spread)
-  return clamp(center - spread) + '–' + clamp(center + spread, 0, peak || key === -1 ? 99 : 100)
+  const center = value + Math.round((noise + (field ? 0 : 0.23)) * spread)
+  const max = peak || key === -1 ? 99 : 100
+  return [clamp(center - spread, 0, max), clamp(center + spread, 0, max)]
+}
+export function estimate(p: Player, value: number, key: number | 'peak') {
+  if ((key === 'peak' && !hasProjection(p)) || (!p.year && !p.scout)) return '—'
+  const verified = p.portal || p.scout === 100
+  if (key === -1 && verified) return String(value)
+  let [low, high] = bounds(p, value, key)
+  // The player's peak includes the present. Keep both ends consistent
+  // with the current estimate without exposing the underlying OVR.
+  if (key === 'peak') {
+    const current = verified ? [p.talent, p.talent] : bounds(p, p.talent, -1)
+    low = Math.max(low, current[0])
+    high = Math.max(high, current[1])
+  }
+  return low + '–' + high
 }

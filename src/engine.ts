@@ -1,6 +1,17 @@
-import { estimate, evaluate, officeBudget, remoteLimit } from './scouting'
+import { noteAction, type Activity, type summarize } from './weekly'
+import { rankClass, starsForRank, askingPrice } from './classRatings'
+import { estimate, evaluate, officeBudget } from './scouting'
 import { recruiters, seasonReview, type Skills, type Review } from './recruiter'
-import { starters, recordGame, line, primary, draftBoard, type Box, type RecordLine } from './stats'
+import {
+  potentialRange,
+  starters,
+  recordGame,
+  line,
+  primary,
+  draftBoard,
+  type Box,
+  type RecordLine,
+} from './stats'
 import { hasOffer, eligibleYears, minRenewal, payment, renewalCost } from './contracts'
 import { outreach, situations } from './stories'
 import { schools as S, positions as P, states, need, rules } from './schools'
@@ -59,6 +70,7 @@ export interface Player {
   scout: number
   precision?: number
   inPerson?: boolean
+  filmTurn?: number
   scholarship?: boolean
   renewal?: number
   signedTerm?: number
@@ -192,6 +204,10 @@ export interface Game {
   results?: Player[]
   draftYear?: number
   fixedWeek?: boolean
+  activity?: Record<number, Activity>
+  officeNotes?: Pair[]
+  lastWeek?: ReturnType<typeof summarize>
+  openingFunds?: number
   officeCap?: number
   violations?: number
   playoffs: number[]
@@ -352,13 +368,14 @@ function generate(g: Game) {
     g.year,
     31,
   )
+  const positions = ranks.map((_, i) => pick(bucket, rnd(g.seed, g.year * 10000 + i + 1, 1)))
+  rankClass(ranks, positions)
   const alumni = g.archive.filter((p) => p.yearSigned === g.year - 21 && p.draft)
   g.pool = ranks.map((rank, i) => {
     const id = g.year * 10000 + i + 1
     const r = (n: number) => rnd(g.seed, id, n)
-    const pos = pick(bucket, r(1))
-    const stars =
-      rank <= 32 ? 5 : rank <= 380 ? 4 : rank <= 1750 ? 3 : rank <= 3400 ? 2 : rank <= 4600 ? 1 : 0
+    const pos = positions[i]
+    const stars = starsForRank(rank)
     const talent = clamp(
       Math.round(40 + stars * 6.5 + (r(2) - 0.5) * 17 + (r(4) < 0.05 ? 11 : 0)),
       36,
@@ -385,16 +402,7 @@ function generate(g: Game) {
       (p.motive === 3 && r(76) < 0.56) ||
       (p.motive === 4 && stars >= 2 && r(76) < 0.6) ||
       (p.motive === 5 && stars >= 4 && r(76) < 0.36)
-    p.ask =
-      pos === 0 && stars === 5
-        ? Math.round(2800 + r(11) * 1800 + (33 - rank) * 20)
-        : Math.round(
-            [0, 7, 25, 70, 265, 780][p.stars] *
-              (0.6 + r(11)) *
-              [stars === 4 ? 3.3 : 2.35, 1, 1.1, 0.75, 1.4, 0.8, 1.35, 1, 0.7, 0.85, 0.75, 0.25, 0.25][
-                pos
-              ],
-          )
+    p.ask = askingPrice(g.seed, id, pos, rank)
     p.interest = clamp(
       Math.round(
         29 +
@@ -477,7 +485,7 @@ function schedule(g: Game) {
 function kickoff(g: Game) {
   generate(g)
   g.hours = hours(g)
-  g.expenses = g.officeCap = officeBudget(you(g).rating)
+  g.openingFunds = g.expenses = g.officeCap = officeBudget(you(g).rating)
   g.games = []
   g.playoffs = []
   g.jobs = []
@@ -717,12 +725,8 @@ export function locked(
       return ['Recruitment closed', '募集終了']
     if (p.chosen < 0 && p.due <= (p.portal ? g.day : g.week)) return ['Deadline passed', '期限終了']
     if ((a === 'film' || a === 'scout') && p.scout >= 100) return ['Fully evaluated', '評価完了']
-    if (a === 'film') {
-      if (p.scout >= remoteLimit)
-        return ['Scout in person for a deeper report', '詳細な評価には現地視察が必要です']
-      if (g.analyzed?.includes(p.id) && !g.films.includes(p.id))
-        return ['Already analyzed · await new footage', '分析済み・新しい映像を待ってください']
-    }
+    if (a === 'film' && p.filmTurn === time(g))
+      return ['Reviewed this week · more film next week', '今週は分析済み。翌週に追加分析できます']
     if (a === 'offer' && (p.chosen === g.me || hasOffer(p)))
       return ['Scholarship already offered', '奨学金は提示済み']
     if (a === 'offer' && value !== 0) return ['Use a separate NIL proposal', 'NILは別途提示してください']
@@ -763,7 +767,7 @@ export function locked(
   return null
 }
 // Treat the selection as a queue. Preview and execution use identical limits.
-export function batchPlan(g: Game, players: Player[], action: 'scout' | 'message') {
+export function batchPlan(g: Game, players: Player[], action: 'scout' | 'film' | 'message') {
   const [h, c] = actions[action]
   const queue: Player[] = []
   const skipped: Player[] = []
@@ -777,7 +781,7 @@ export function batchPlan(g: Game, players: Player[], action: 'scout' | 'message
   }
   return { queue, skipped, reason, hours: h * queue.length, cost: c * queue.length }
 }
-export function runBatch(g: Game, players: Player[], action: 'scout' | 'message') {
+export function runBatch(g: Game, players: Player[], action: 'scout' | 'film' | 'message') {
   const result = batchPlan(g, players, action)
   for (const p of result.queue) act(g, p, action)
   return result
@@ -794,6 +798,7 @@ export function act(
 ): Pair {
   const err = locked(g, p, a, value, term)
   if (err) return err
+  noteAction(g, p, a)
   const [h, c, en, ja] = actions[a]
   g.hours -= h
   g.expenses -= c
@@ -817,11 +822,12 @@ export function act(
   if (a === 'film' || a === 'scout') {
     evaluate(g, p, a === 'scout')
     if (a === 'film') {
+      p.filmTurn = time(g)
       g.films = g.films.filter((id) => id !== p.id)
       g.analyzed = [p.id, ...(g.analyzed ?? []).filter((id) => id !== p.id)]
       const result: Pair = [
-        p.name + ' · ' + range(p) + ' OVR · ' + p.scout + '% confidence',
-        p.name + ' · OVR ' + range(p) + ' · 確度 ' + p.scout + '%',
+        p.name + ' · ' + range(p) + ' OVR · POT ' + potentialRange(p) + ' · ' + p.scout + '% confidence',
+        p.name + ' · OVR ' + range(p) + ' · 将来性 ' + potentialRange(p) + ' · 確度 ' + p.scout + '%',
       ]
       memo(g, p, ...result)
       return result
@@ -919,7 +925,9 @@ export function setHold(g: Game, p: Player, hold: boolean): Pair {
       return ['Check available spots and NIL', '残り枠とNILを確認してください']
     g.hours--
     if (p.chosen >= 0) p.challenge = true
-  } else p.interest = clamp(p.interest - 6)
+  }
+  noteAction(g, p, 'status')
+  if (hold) p.interest = clamp(p.interest - 6)
   p.hold = hold
   const note: Pair = hold
     ? ['Offer on hold · Interest −6', '提示保留 · 関心 −6']
@@ -956,6 +964,7 @@ export function respondToFamily(
   const [en, ja, cost] = benefits[kind]
   if (answer === 'accepted' && g.expenses < cost) return ['Office budget exhausted', '活動予算不足']
   g.hours--
+  noteAction(g, p, 'familyReply')
   p.response = answer
   let result: Pair
   if (answer === 'accepted') {
@@ -1994,7 +2003,7 @@ export function changeJob(g: Game, i: number) {
   if (!g.jobs.includes(i)) return
   const previous = g.me
   g.me = i
-  g.expenses = g.officeCap = officeBudget(you(g).rating)
+  g.openingFunds = g.expenses = g.officeCap = officeBudget(you(g).rating)
   g.boost = you(g).patronPaid ?? 0
   g.demand = g.pool.find((p) => p.chosen < 0 && p.due > g.week && !p.portal && p.stars >= 3)?.id ?? 0
   const staff = coachStaff(g)
@@ -2028,6 +2037,9 @@ export function changeJob(g: Game, i: number) {
 }
 export function advance(g: Game) {
   if (g.fired) return
+  delete g.activity
+  delete g.officeNotes
+  g.openingFunds = g.expenses
   if (g.week === 52) {
     turnover(g)
     return
@@ -2112,7 +2124,7 @@ export function advance(g: Game) {
           p.chosen < 0 &&
           p.due > g.week &&
           (p.stars <= 3 || board.has(p.id)) &&
-          p.scout < remoteLimit &&
+          p.scout < 100 &&
           !g.films.includes(p.id),
       )
       if (submissions.length) {

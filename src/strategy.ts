@@ -192,7 +192,8 @@ export function pipeline(g: Game, state: string, staff = coachStaff(g)) {
   const scout = g.staff.includes(state) ? 4 : 0
   return { personal, home, hc, oc, dc, scout, total: personal + home + hc + oc + dc + scout }
 }
-export const turn = (g: Game) => g.year * 1000 + g.week * 12 + g.day
+export const turn = (g: { year: number; week: number; day?: number }) =>
+  g.year * 1000 + g.week * 12 + (g.day ?? 0)
 export function cultivate(g: Game, state: string) {
   if (
     g.fired ||
@@ -206,7 +207,16 @@ export function cultivate(g: Game, state: string) {
   g.hours -= 2
   g.outreachTurn = turn(g)
   g.pipeline[state] = (g.pipeline[state] || 0) + 1
-  for (const p of g.pool) if (p.state === state && p.chosen < 0) p.interest = clamp(p.interest + 1)
+  let reached = 0
+  for (const p of g.pool)
+    if (p.state === state && p.chosen < 0 && p.interest < 100) {
+      p.interest++
+      reached++
+    }
+  ;(g.officeNotes ??= []).push([
+    state + ' pipeline +1 · Interest rose for ' + reached + ' prospects',
+    state + '州の人脈 +1 · ' + reached + '人の関心が上昇',
+  ])
   return true
 }
 
@@ -252,7 +262,10 @@ export function meetBacker(g: Game, id: number) {
   g.hours -= 3
   g.backers ??= {}
   g.backers[g.me] ??= []
-  g.backers[g.me][id] = { relationship: clamp(b.relationship + 5), last: turn(g) }
+  const relationship = clamp(b.relationship + 5)
+  g.backers[g.me][id] = { relationship, last: turn(g) }
+  const delta = ' +' + (relationship - b.relationship) + ' · ' + relationship + '/100'
+  ;(g.officeNotes ??= []).push([b.name + ' relationship' + delta, b.name + ' 関係' + delta])
   return true
 }
 export function settleBackers(g: Game) {

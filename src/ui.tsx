@@ -32,6 +32,7 @@ export type Page =
   | 'stats'
   | 'draft'
 export type View =
+  | 'recap'
   | 'profile'
   | 'offer'
   | 'family'

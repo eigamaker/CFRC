@@ -1,0 +1,216 @@
+.filmRead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sub);
+  font-size: 12px;
+  margin-top: 7px;
+}
+.filmRead b {
+  color: var(--yellow);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.filmRead strong {
+  color: var(--green);
+}
+.dialog.weekReport {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.weekReport small {
+  color: var(--sub);
+  font-size: 11px;
+  display: block;
+}
+.weekReport .weekRibbon,
+.weekReport footer {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 21px;
+}
+.weekRibbon {
+  background:
+    repeating-linear-gradient(115deg, #ffffff04 0 5px, transparent 5px 10px),
+    linear-gradient(105deg, #123b34, #10212e);
+  border-bottom: 2px solid var(--green);
+}
+.weekRibbon div:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+.weekRibbon strong,
+.weekRibbon h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 800 29px/1.1 var(--display);
+  margin: 3px 0 0;
+}
+.weekRibbon strong {
+  color: var(--yellow);
+  justify-content: end;
+}
+.weekRibbon svg:not(.mark svg) {
+  color: var(--green);
+}
+.weekMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  background: #0d131b;
+}
+.weekMetrics > div {
+  padding: 0 22px;
+  border-right: 1px solid var(--line);
+}
+.weekMetrics b {
+  font: 700 27px var(--display);
+}
+.weekMetrics div:nth-child(3) b {
+  color: var(--green);
+}
+.weekBody {
+  overflow-y: auto;
+  min-height: 0;
+}
+.weekLine {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  grid-template-columns: minmax(0, 2fr) 1fr 1fr 1.2fr 14px;
+  padding: 11px 19px;
+  gap: 10px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+button.weekLine:hover {
+  background: var(--hover);
+}
+.weekPerson {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.weekPerson > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.weekPerson svg {
+  flex: none;
+}
+.weekLine small {
+  margin-top: 3px;
+}
+.weekLine .up {
+  color: var(--green);
+}
+.weekLine .down {
+  color: #ff8976;
+}
+.weekLabels,
+.weekRibbon small,
+.weekMetrics small,
+.weekNotes small {
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-size: 10px;
+  font-weight: 750;
+}
+.weekLabels {
+  background: var(--raised);
+  color: var(--sub);
+  position: sticky;
+  top: 0;
+}
+.weekNotes,
+.weekQuiet {
+  font-size: 13px;
+  padding: 16px 20px;
+  line-height: 1.6;
+}
+.weekNotes small {
+  color: var(--yellow);
+  margin-bottom: 4px;
+}
+.weekReport footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+}
+.weekReport footer .link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 650px) {
+  .weekLine {
+    grid-template-columns: 1.6fr 0.8fr 1fr 1fr;
+    font-size: 11px;
+    padding: 9px;
+    gap: 4px;
+  }
+  .weekPerson svg,
+  .weekLine > svg {
+    display: none;
+  }
+  .weekLabels,
+  .weekMetrics small {
+    letter-spacing: 0;
+    font-size: 9px;
+    overflow-wrap: anywhere;
+  }
+  .weekMetrics > div {
+    padding: 0 8px;
+  }
+  .weekMetrics b,
+  .weekRibbon strong,
+  .weekRibbon h3 {
+    font-size: 20px;
+  }
+  .weekReport .weekRibbon,
+  .weekReport footer {
+    padding: 10px;
+    gap: 8px;
+  }
+  .weekReport .weekRibbon .mark {
+    width: 34px;
+    height: 34px;
+  }
+}
+.nextDecision {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  width: 100%;
+  padding: 13px 20px;
+  background: #182431;
+  border-bottom: 1px solid var(--line);
+}
+.nextDecision small {
+  color: var(--yellow);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 750;
+}
+.nextDecision:hover {
+  background: var(--hover);
+}
+@media (max-width: 500px) {
+  .nextDecision {
+    gap: 5px;
+    font-size: 11px;
+    padding: 10px;
+  }
+  .nextDecision small {
+    font-size: 9px;
+  }
+}

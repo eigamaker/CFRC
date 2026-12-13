@@ -362,3 +362,31 @@ export function draftBoard(g: Game, candidates: Player[], year: number, actual =
     .sort((a, b) => b.score - a.score || a.p.id - b.p.id)
     .map((row) => row.p)
 }
+
+// Film room compares production per game, so playing a longer high school
+// schedule does not inflate a prospect's standing within the position.
+const filmRanks = new WeakMap<Player[], Map<number, { rank: number; total: number; metric: string }>>()
+export function filmComparison(g: Game, p: Player) {
+  if (p.filmTurn === undefined || p.year || p.portal) return
+  let ranks = filmRanks.get(g.pool)
+  if (!ranks) {
+    ranks = new Map()
+    const groups = starters.map(() => [] as { id: number; score: number }[])
+    for (const q of g.pool) {
+      if (q.portal || q.year) continue
+      const { games, box } = prepSeason(q, g.seed)
+      const score = (box[primary(q.pos)] ?? 0) / games
+      groups[q.pos].push({ id: q.id, score })
+    }
+    groups.forEach((players, pos) => {
+      players.sort((a, b) => b.score - a.score)
+      let rank = 1
+      players.forEach(({ id, score }, i) => {
+        if (i && score !== players[i - 1].score) rank = i + 1
+        ranks!.set(id, { rank, total: players.length, metric: primary(pos) })
+      })
+    })
+    filmRanks.set(g.pool, ranks)
+  }
+  return ranks.get(p.id)
+}

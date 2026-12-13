@@ -1,3 +1,4 @@
+import { noteAction } from './weekly'
 import { evaluate } from './scouting'
 import type { Game, Player, Story, Pair } from './engine'
 import { clamp, memo, report, you } from './engine'
@@ -146,6 +147,7 @@ export function respond(g: Game, p: Player, e: Story, n: number): Pair {
     return ['Expired', '期限切れ']
   const choice = situations[e.topic].choices[n]
   if (g.hours < choice.hours || g.expenses < choice.cost) return ['Not enough resources', '資源不足']
+  noteAction(g, p, 'reply')
   e.reply = n
   g.hours -= choice.hours
   g.expenses -= choice.cost

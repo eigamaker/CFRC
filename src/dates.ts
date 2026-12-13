@@ -24,5 +24,5 @@ export function date(g: Season, ja: boolean, week?: number, short = false, day =
     seasonDate(g.year, week ?? g.week, week === undefined ? g.day : day),
   )
 }
-export const deadline = (g: Season, ja: boolean, p: Player) =>
+export const deadline = (g: Season, ja: boolean, p: Pick<Player, 'portal' | 'due'>) =>
   p.portal ? date(g, ja, 49, true, p.due) : date(g, ja, p.due, true)
