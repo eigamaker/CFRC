@@ -69,7 +69,7 @@ export function Stars({ n }: { n: number }) {
           size={14}
           fill="currentColor"
           strokeWidth={1}
-          style={{ color: i > n ? '#d6dbd8' : undefined }}
+          style={{ color: i > n ? '#485564' : undefined }}
         />
       ))}
     </span>
@@ -296,10 +296,16 @@ export function MapView() {
                       : 0.17 +
                         0.83 * Math.sqrt((counts[code] || 0) / Math.max(...Object.values(counts), 1))
                   }
-                  stroke="white"
+                  stroke="#607d89"
                   strokeWidth={1.6}
                 />
-                <text x={x} y={y} textAnchor="middle" fontSize="11">
+                <text
+                  fill={state === code ? '#161c23' : 'white'}
+                  x={x}
+                  y={y}
+                  textAnchor="middle"
+                  fontSize="13"
+                >
                   {code}
                 </text>
                 {g.pool.some((p) => p.chosen === g.me && p.state === code) && (

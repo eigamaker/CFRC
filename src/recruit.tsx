@@ -306,7 +306,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
         }
         on={() => go(compact || !board ? 'board' : 'search')}
       >
-        <div className="scroll">
+        <div className="scroll" key={[from, st, pos, min, status, matchOnly, q, sorting, dir].join(':')}>
           <table className={compact ? 'short' : ''}>
             <thead>
               <tr>
@@ -438,13 +438,19 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
           </div>
         )}
         {!compact && filtered.length > 40 && (
-          <div className="row pad">
-            <button className="btn" disabled={!from} onClick={() => setIndex(from - 40)}>
+          <div className="row pad pagination">
+            <button
+              className="btn"
+              aria-label={t('Previous page', '前のページ')}
+              disabled={!from}
+              onClick={() => setIndex(from - 40)}
+            >
               <ChevronLeft />
             </button>
             {from + 1} – {from + rows.length} / {filtered.length}
             <button
               className="btn"
+              aria-label={t('Next page', '次のページ')}
               disabled={from + 40 >= filtered.length}
               onClick={() => setIndex(from + 40)}
             >
@@ -566,7 +572,7 @@ export function Profile({ p }: { p: Player }) {
       (p.chosen >= 0 || p.due > (p.portal ? g.day : g.week))
   const known = p.log?.some((e) => e[0].includes('Call player'))
   return (
-    <Shell wide title={t('Player file', '選手ファイル') + '   /   ' + P[p.pos]}>
+    <Shell wide cls="playerFile" title={t('Player file', '選手ファイル') + '   /   ' + P[p.pos]}>
       <div className="bio">
         <Face id={p.id} n={p.face} size={106} />
         <div>
@@ -624,7 +630,7 @@ export function Profile({ p }: { p: Player }) {
             </button>
           ))}
       </div>
-      <div className="pad">
+      <div className="pad" key={tab}>
         {tab === 0 && (
           <div className="two">
             <Report p={p} />
@@ -790,37 +796,37 @@ export function Profile({ p }: { p: Player }) {
             ))}
           </>
         )}
-        {recruit && (
-          <>
-            <div className="line">
-              <strong className="hoursLeft">
-                {g.hours}h · ${g.expenses}K
-              </strong>
-              <span>
-                {t('Contacts', '接触回数')} · {p.calls}
-              </span>
-              <Badge p={p} />
-            </div>
-            <div className="row actions">
-              {(
-                [
-                  'scout',
-                  'film',
-                  'message',
-                  'call',
-                  'coach',
-                  'family',
-                  'visit',
-                  'camp',
-                  ...(!hasOffer(p) ? ['offer'] : ['nil']),
-                ] as Act[]
-              ).map((a) => (
-                <ActButton key={a} a={a} p={p} />
-              ))}
-            </div>
-          </>
-        )}
       </div>
+      {recruit && (
+        <footer className="playerActions">
+          <div className="line">
+            <strong className="hoursLeft">
+              {g.hours}h · ${g.expenses}K
+            </strong>
+            <span>
+              {t('Contacts', '接触回数')} · {p.calls}
+            </span>
+            <Badge p={p} />
+          </div>
+          <div className="row actions">
+            {(
+              [
+                'scout',
+                'film',
+                'message',
+                'call',
+                'coach',
+                'family',
+                'visit',
+                'camp',
+                ...(!hasOffer(p) ? ['offer'] : ['nil']),
+              ] as Act[]
+            ).map((a) => (
+              <ActButton key={a} a={a} p={p} />
+            ))}
+          </div>
+        </footer>
+      )}
     </Shell>
   )
 }

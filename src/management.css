@@ -64,7 +64,7 @@
   display: block;
   text-align: right;
   margin-top: 6px;
-  color: #526b62;
+  color: var(--sub);
   font-size: 11px;
 }
 @media (min-width: 1161px) {
@@ -130,8 +130,8 @@
   justify-content: space-between;
   gap: 3px;
   border-radius: 6px;
-  background: #f3f5f4;
-  color: #687570;
+  background: var(--raised);
+  color: var(--sub);
   padding: 6px 9px;
   font-size: 11px;
   font-weight: 650;
@@ -140,13 +140,13 @@
   font-size: 14px;
 }
 .needGrid .needed {
-  background: #e2f2e9;
-  color: #0b6046;
+  background: var(--tint);
+  color: var(--green);
 }
 .needGrid button:hover,
 .roomPlayer:hover,
 .picked {
-  background: #fff5cd;
+  background: #393120;
 }
 .fitMark,
 .staffRole {
@@ -189,7 +189,7 @@
   line-height: 1.55;
 }
 .staffStats {
-  background: #f1f6f3;
+  background: var(--raised);
   border-radius: 8px;
   padding: 12px;
   gap: 8px;
@@ -205,7 +205,7 @@
 .staffStats small,
 .budgetBar small,
 .room h2 small {
-  color: #597268;
+  color: var(--sub);
   font:
     600 11px 'Inter Variable',
     sans-serif;
@@ -218,7 +218,7 @@
   padding: 9px 12px;
 }
 .dense tr:hover td {
-  background: #f4f8f5;
+  background: var(--hover);
 }
 .rosterPage {
   display: grid;
@@ -267,7 +267,7 @@
   align-items: center;
   gap: 3px;
   text-align: right;
-  border-top: 1px solid #e7ece9;
+  border-top: 1px solid var(--line);
   width: 100%;
   font-size: 12px;
   padding: 7px 0;
@@ -282,11 +282,11 @@
 }
 .roomPlayer span:last-of-type,
 .roomPlayer b {
-  color: #5b7168;
+  color: var(--sub);
 }
 .roomPlayer .senior,
 .roomPlayer i {
-  color: #a25704;
+  color: var(--yellow);
 }
 .roomPlayer i {
   font-size: 9px;
@@ -306,7 +306,7 @@
 }
 .budgetBar button {
   text-align: left;
-  background: #e6f2ec;
+  background: var(--tint);
   color: var(--green);
   padding: 10px 16px;
   border-radius: 8px;
@@ -339,11 +339,11 @@
   grid-template-columns: minmax(190px, 27%) 1fr auto;
   padding: 13px 20px;
   font-size: 13px;
-  border-bottom: 1px solid #e7ece9;
+  border-bottom: 1px solid var(--line);
   gap: 10px;
 }
 .calendarRow small {
-  color: #46675b;
+  color: var(--sub);
 }
 .past summary {
   cursor: pointer;
@@ -356,7 +356,7 @@
 }
 .schedule .choice:disabled {
   opacity: 1;
-  color: #486257;
+  color: var(--sub);
 }
 .mapSplit {
   display: grid;
@@ -552,7 +552,7 @@
   border-top: 0;
 }
 .briefItem:hover {
-  background: #f3f8f5;
+  background: var(--hover);
 }
 .briefItem > span {
   flex: 1;
@@ -560,27 +560,27 @@
 .briefItem small {
   display: block;
   margin-top: 3px;
-  color: #536a62;
+  color: var(--sub);
   font-size: 12px;
 }
 .briefItem strong {
   font: 700 17px var(--display);
   text-align: center;
-  color: #076344;
-  background: #e4f3eb;
+  color: var(--green);
+  background: var(--tint);
   border-radius: 6px;
   padding: 5px;
   min-width: 42px;
 }
 .briefItem svg {
-  color: #658076;
+  color: var(--sub);
 }
 .emptyBoard {
   padding: 19px 22px;
 }
 .emptyBoard p {
   font-size: 13px;
-  color: #536a62;
+  color: var(--sub);
   margin: 7px 0 16px;
 }
 .hoursLeft,
@@ -595,7 +595,7 @@
   align-items: center;
   padding: 5px 11px;
   border-radius: 8px;
-  background: #e0f0e6;
+  background: var(--tint);
   white-space: nowrap;
 }
 .resource.r0 .row {
@@ -610,7 +610,7 @@
 .roomDetail {
   display: grid;
   gap: 4px;
-  color: #546b62;
+  color: var(--sub);
   font-size: 11px;
   margin: -4px 0 9px;
 }
@@ -654,11 +654,11 @@
   padding: 12px 16px;
 }
 .calendarSplit .schedule .choice:enabled {
-  background: #f4faf6;
+  background: var(--tint);
   color: var(--green);
 }
 .calendarSplit .schedule .choice:enabled:hover {
-  background: #e1f1e8;
+  background: var(--hover);
 }
 .reelHead,
 .reelRow,
@@ -672,8 +672,8 @@
   font-size: 13px;
 }
 .reelHead {
-  color: #526a60;
-  background: #f8faf9;
+  color: var(--sub);
+  background: var(--raised);
 }
 .reelRow {
   display: grid;
@@ -708,9 +708,9 @@
 }
 .proposal,
 .challenge {
-  background: #edf6f0;
+  background: var(--tint);
   border-radius: 10px;
-  color: #114b36;
+  color: var(--green);
   padding: 13px 15px;
   line-height: 1.6;
   font-size: 13px;
@@ -722,11 +722,11 @@
 }
 .proposal .briefLine:first-child {
   margin-bottom: 5px;
-  border-bottom: 1px solid #d7e6dc;
+  border-bottom: 1px solid var(--line);
 }
 .challenge {
-  color: #794609;
-  background: #fff4cf;
+  color: var(--yellow);
+  background: #393120;
 }
 .terms h3 {
   margin: 12px 0;

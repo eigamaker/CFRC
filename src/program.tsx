@@ -130,6 +130,13 @@ export function Resources() {
 export function Office() {
   const { t, g, profile, go, ja } = useGame(),
     [slide, set] = useState(0)
+  const [desk, setDesk] = useState('staff')
+  const deskTabs = [
+    ['staff', t('Staff', 'コーチ')],
+    ['boosters', t('Boosters', '寄付者')],
+    ['targets', t('Board', 'ボード')],
+    ['mail', t('Inbox', '受信箱')],
+  ]
   const seasonalOffset = g.week >= 27 ? 1 : 0
   const p = headlines(g)[Math.max(0, slide - seasonalOffset)]
   const decided = p.chosen >= 0
@@ -139,7 +146,7 @@ export function Office() {
   const market = g.week >= 45,
     signing = g.week === 44
   return (
-    <div className="dashboard">
+    <div className="dashboard" data-desk={desk}>
       <section className={'hero h' + slide}>
         {seasonal && slide === 0 ? (
           <>
@@ -252,6 +259,13 @@ export function Office() {
         </div>
       </section>
       <Resources />
+      <div className="deskTabs" role="group" aria-label={t('Office panels', 'オフィスの表示')}>
+        {deskTabs.map(([key, label]) => (
+          <button key={key} aria-pressed={key === desk} onClick={() => setDesk(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <OfficeBrief />
       {g.board.length ? (
         <Board page="office" />
@@ -275,7 +289,7 @@ export function Office() {
           </div>
         </Panel>
       )}
-      <div className="stack">
+      <div className="stack officeFeed">
         <Messages compact />
         <section className="classCard">
           <div className="picture tile signing" />
@@ -291,7 +305,18 @@ export function Office() {
           </button>
         </section>
       </div>
-      <Messages compact news />
+      <button className="wire" onClick={() => go('network')}>
+        <strong>{t('National Network', '全米ニュース')}</strong>
+        <span>
+          {g.news.length
+            ? t(...g.news[0].title)
+            : t('Class of ', '全米ランキング · ') +
+              (g.year + 1) +
+              '  /  #1 ' +
+              g.pool.find((player) => player.rank === 1)?.name}
+        </span>
+        <ArrowRight size={16} />
+      </button>
     </div>
   )
 }

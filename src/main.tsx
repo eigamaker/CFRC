@@ -48,6 +48,7 @@ import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
 import './management.css'
+import './game.css'
 import './broadcast.css'
 import { Landing } from './Landing'
 import { Coach } from './Coach'
@@ -418,7 +419,11 @@ function App({
             {nav.map(([k, I, en, jp], i) => (
               <div key={k}>
                 {labels[i] && <div className="group">{t(...labels[i])}</div>}
-                <button className={'navitem ' + (page === k ? 'active' : '')} onClick={() => go(k)}>
+                <button
+                  aria-current={page === k ? 'page' : undefined}
+                  className={'navitem ' + (page === k ? 'active' : '')}
+                  onClick={() => go(k)}
+                >
                   <I size={18} />
                   {t(en, jp)}
                   {k === 'inbox' && unread > 0 ? <em>{unread}</em> : null}
@@ -458,6 +463,19 @@ function App({
               </span>
               <ChevronDown size={15} />
             </button>
+            <div className="seasonTrack">
+              <div>
+                <b>
+                  {t('Season', 'シーズン')} {g.year}
+                </b>
+                <span>
+                  {t('Week', '週')} {String(g.week).padStart(2, '0')} / 52
+                </span>
+              </div>
+              <div className="ticks">
+                <i style={{ width: (100 * g.week) / 52 + '%' }} />
+              </div>
+            </div>
             <div className="topRight">
               <button
                 className="icon save"
@@ -530,12 +548,14 @@ function App({
                 <div className="row mini">
                   <b className="hoursLeft">
                     <Clock size={17} /> {g.hours}h
-                  </b>{' '}
-                  {money(margin(g))}
+                  </b>
+                  <button className="funds" onClick={() => go('money')}>
+                    NIL <b>{money(margin(g))}</b>
+                  </button>
                 </div>
               )}
             </div>
-            <div key={page}>
+            <div className="screen" data-page={page} key={page}>
               {['board', 'search', 'film', 'map', 'visits', 'portal'].includes(page) && <Needs />}
               {content()}
             </div>

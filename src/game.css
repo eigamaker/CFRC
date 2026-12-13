@@ -1,0 +1,1144 @@
+/* Shared game chrome. Keep the school colours in the artwork and reserve
+   gold for the selected screen, time progression and the news desk. */
+.app {
+  --gap: clamp(10px, 1.45vh, 16px);
+  --gutter: clamp(14px, 1.4vw, 28px);
+  background: radial-gradient(ellipse at 75% 0%, #16233188, transparent 60%), #080b10;
+  min-height: 100dvh;
+  font-variant-numeric: tabular-nums;
+}
+.app * {
+  scrollbar-width: thin;
+  scrollbar-color: #46556a transparent;
+}
+.app :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: -2px;
+}
+aside {
+  border-right: 1px solid var(--line);
+}
+.logo {
+  background: repeating-linear-gradient(115deg, transparent 0 5px, #ffffff06 5px 6px);
+}
+nav .group {
+  color: #899aaf;
+}
+nav .navitem {
+  border-radius: 4px;
+  gap: 10px;
+}
+.navitem.active {
+  box-shadow: inset 3px 0 var(--yellow);
+  background: linear-gradient(105deg, #ffdb3a28, #ffdb3a09);
+  font-weight: 720;
+}
+.navitem.active:after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: var(--yellow);
+  margin-left: auto;
+}
+.navitem.active:has(em):after {
+  display: none;
+}
+.top {
+  position: relative;
+  z-index: 4;
+  background: #10151d;
+}
+.seasonTrack {
+  width: clamp(170px, 18vw, 320px);
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 1.25px;
+  color: var(--sub);
+}
+.seasonTrack div:first-child {
+  display: flex;
+  justify-content: space-between;
+}
+.seasonTrack b {
+  color: var(--ink);
+}
+.ticks {
+  margin-top: 8px;
+  height: 8px;
+  background: #34404f;
+  transform: skew(-20deg);
+  mask: repeating-linear-gradient(
+    to right,
+    black 0 calc(100% / 52 - 1px),
+    transparent calc(100% / 52 - 1px) calc(100% / 52)
+  );
+}
+.ticks i {
+  display: block;
+  height: 100%;
+  background: var(--yellow);
+  transition: width 0.25s;
+}
+.advance {
+  border-radius: 5px;
+  font-weight: 800;
+}
+.advance > button:first-child {
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.heading {
+  gap: 10px;
+}
+.heading:after {
+  content: '';
+  flex: 1;
+  order: -1;
+  height: 8px;
+  background: repeating-linear-gradient(-55deg, #ffffff22 0 2px, transparent 2px 6px);
+  mask: linear-gradient(to right, #000, transparent 95%);
+}
+.heading h1 {
+  order: -2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.heading h1:before {
+  content: '';
+  height: 0.78em;
+  width: 10px;
+  transform: skew(-14deg);
+  background: linear-gradient(90deg, var(--yellow) 55%, transparent 55% 75%, var(--yellow) 75%);
+  margin-left: 3px;
+}
+:lang(en) .heading h1,
+:lang(en) .hero h1 {
+  font-style: italic;
+  letter-spacing: 0.25px;
+}
+.funds {
+  font-size: 11px;
+  color: var(--sub);
+  letter-spacing: 0.6px;
+}
+.funds b {
+  font-size: 14px;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+.funds:hover b {
+  color: var(--yellow);
+}
+.screen .panel,
+.classCard,
+.hero,
+.briefBanner {
+  border-radius: 7px;
+}
+.panel > header,
+.dialog > header {
+  background: linear-gradient(105deg, #1c2531, #161e28);
+  border-bottom: 1px solid var(--edge);
+}
+.panel > header h2 {
+  font-size: 21px;
+}
+.btn,
+.query,
+select,
+input,
+textarea,
+.staffStats {
+  border-radius: 5px;
+}
+.btn {
+  font-weight: 650;
+}
+.dialog {
+  border: 1px solid var(--edge);
+}
+.dialog:not(.broadcast) > .pad {
+  padding: 17px;
+}
+.dialog .report .line {
+  padding-block: 8px;
+}
+.pill {
+  border-radius: 5px;
+}
+.meter,
+.meter i {
+  border-radius: 1px;
+}
+.meter {
+  background: #344151;
+}
+tbody tr:nth-child(even):not(.highlight):not(:hover) {
+  background: #ffffff04;
+}
+tbody tr:hover {
+  box-shadow: inset 2px 0 var(--green);
+}
+.highlight {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--green);
+}
+th {
+  font-weight: 720;
+  letter-spacing: 0.65px;
+  color: #bbcbde;
+  font-size: 11px;
+}
+th button:hover {
+  color: var(--yellow);
+}
+td {
+  color: #e4eaf3;
+}
+td b,
+.roomPlayer strong,
+.person b {
+  color: var(--ink);
+}
+.needGrid .needed b {
+  color: var(--green);
+  font: 700 18px var(--display);
+}
+.needGrid .needed {
+  color: #d8eced;
+  background: #172e32;
+}
+.needGrid button:hover,
+.roomPlayer:hover {
+  background: var(--hover);
+}
+.needGrid .needed:hover {
+  box-shadow: inset 0 -2px var(--green);
+}
+.wire {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  grid-column: 1/-1;
+  color: var(--ink);
+  background: #171f2b;
+  font-size: 13px;
+  min-height: 32px;
+  text-align: left;
+  overflow: hidden;
+  border-radius: 4px;
+  padding-right: 12px;
+}
+.wire strong {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 0 24px 0 14px;
+  color: #121820;
+  font: italic 800 16px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  background: var(--yellow);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
+  white-space: nowrap;
+}
+.wire span {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wire:hover {
+  background: var(--hover);
+}
+@media (max-width: 1160px) {
+  .seasonTrack {
+    display: none;
+  }
+}
+@media (min-width: 1161px) {
+  .app {
+    --rail: clamp(202px, 15vw, 234px);
+  }
+  .sidefoot {
+    padding: 12px 14px;
+  }
+  nav {
+    padding: 0 9px 4px;
+  }
+  nav .group {
+    margin: clamp(6px, 1vh, 12px) 12px 4px;
+  }
+  nav .navitem {
+    height: clamp(25px, calc((100dvh - 255px) / 17), 47px);
+    padding: 0 11px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 941px) and (min-height: 640px) {
+  .app {
+    --bar: clamp(55px, 7.5vh, 74px);
+  }
+  .app main,
+  .workspace,
+  .screen,
+  .rosterPage {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .app main {
+    height: 100dvh;
+  }
+  .top,
+  .logo {
+    height: var(--bar);
+    flex-shrink: 0;
+  }
+  .top {
+    padding-inline: var(--gutter);
+  }
+  .mark.large {
+    width: 38px;
+    height: 38px;
+  }
+  .logo strong {
+    font-size: 41px;
+  }
+  .advance > button {
+    height: 38px;
+  }
+  .workspace {
+    margin: 0 auto;
+    width: 100%;
+    max-width: 1980px;
+    flex: 1;
+    padding: 0 var(--gutter) var(--gap);
+  }
+  .heading {
+    margin: 0;
+    height: clamp(48px, 6.8vh, 72px);
+    flex: none;
+  }
+  .heading h1 {
+    font-size: clamp(29px, 3.9vh, 40px);
+  }
+  .screen {
+    flex: 1;
+    overflow: auto;
+    gap: var(--gap);
+  }
+  .screen > .panel,
+  .screen > .stack,
+  .screen > .rosterPage,
+  .screen > .mapSplit {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .screen > .panel:not(.needs),
+  .screen > .stack > .panel,
+  .officeFeed > .panel,
+  .calendarSplit > .panel,
+  .officeBrief > .panel {
+    overflow: auto;
+  }
+  .screen > .needs,
+  .screen > .tools,
+  .screen > .stack > .briefBanner {
+    flex: none;
+    margin: 0;
+  }
+  .screen .panel > header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: clamp(38px, 5vh, 50px);
+    padding-inline: 15px;
+  }
+  .screen .panel:has(> .scroll) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .screen .panel:has(> .scroll) > :not(.scroll) {
+    flex: none;
+  }
+  .screen .scroll,
+  .rosterPage > .rooms {
+    min-height: 0;
+    overflow: auto;
+    max-height: none;
+  }
+  .screen .pad {
+    padding: 13px 16px;
+  }
+  .screen .row.pagination {
+    justify-content: center;
+    padding: 6px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+  }
+  .pagination .btn {
+    padding: 2px 10px;
+  }
+  .pagination svg {
+    width: 19px;
+  }
+  .screen .tools .actions {
+    margin-top: 0;
+  }
+  .screen .tools {
+    gap: 6px;
+  }
+  .screen .filters {
+    gap: 7px;
+  }
+  .screen .query {
+    margin: 0;
+  }
+  .screen :is(.filters, .rosterTools, .actions) :is(select, .btn, .query) {
+    font-size: 12px;
+    padding: 7px 10px;
+    min-height: 33px;
+  }
+  .query input {
+    font-size: 13px;
+  }
+  .screen th,
+  .screen td {
+    padding: 8px;
+  }
+  .screen td:first-child,
+  .screen th:first-child {
+    padding-left: 14px;
+  }
+  .screen td:last-child,
+  .screen th:last-child {
+    padding-right: 14px;
+  }
+  .screen .person .face {
+    width: 33px !important;
+    height: 33px !important;
+  }
+  .screen .msg {
+    padding: 12px 16px;
+  }
+  .screen .needs {
+    padding: 9px 13px;
+  }
+  .needGrid {
+    margin-top: 6px;
+    grid-template-columns: repeat(13, 1fr);
+  }
+  .needGrid button {
+    padding: 3px 9px;
+  }
+  .screen .rosterPage {
+    gap: 10px;
+  }
+  .rosterPage > .scroll,
+  .rosterPage > .rooms {
+    flex: 1;
+  }
+  .rosterPage > :not(.scroll, .rooms) {
+    flex: none;
+  }
+  .rooms {
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(226px, 100%), 1fr));
+  }
+  .screen .room {
+    padding: 10px 12px;
+    max-width: 540px;
+  }
+  .screen .roomPlayer {
+    padding-block: 6px;
+  }
+  .rosterCounts,
+  .budgetBar {
+    padding: 10px 14px;
+  }
+  .screen .briefBanner {
+    padding: 12px 18px;
+  }
+  .screen .briefBanner h2 {
+    font-size: 23px;
+  }
+  .calendarSplit,
+  .mapSplit {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+  }
+  .calendarSplit {
+    flex: 1;
+  }
+  .calendarSplit .calendarRow,
+  .calendarSplit .schedule .choice {
+    padding: clamp(6px, 1vh, 12px) 14px;
+  }
+  .screen .mapSplit {
+    grid-template-columns: minmax(0, 1fr) minmax(315px, 32%);
+  }
+  .mapSplit > .panel,
+  .mapSplit > .panel > .pad {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .mapSplit > .panel > .pad,
+  .mapSplit .map {
+    flex: 1;
+    min-height: 0;
+  }
+  .mapSplit > .stack {
+    display: flex;
+    min-height: 0;
+    overflow: auto;
+  }
+  .mapSplit > .stack > .panel:first-child {
+    flex-shrink: 0;
+  }
+  .mapSplit > .stack > .panel:has(> .scroll) {
+    min-height: 105px;
+    flex: 1;
+  }
+  .screen[data-page='staff'] .staffCard {
+    padding: 12px 16px;
+  }
+  .staffCard .staffBio .face {
+    width: 50px !important;
+    height: 50px !important;
+  }
+  .staffCard .staffStats {
+    margin-block: 8px;
+    padding: 7px 10px;
+  }
+  .screen .staffCard {
+    gap: 6px;
+  }
+  .screen .staffCard p {
+    margin: 2px 0;
+  }
+  .screen .staffStats strong {
+    font-size: 23px;
+  }
+  .screen .hint {
+    margin: 9px 15px;
+  }
+  .screen[data-page='staff'] .stack > .panel,
+  .screen[data-page='portal'] .stack > .panel {
+    flex: 1;
+  }
+  .screen[data-page='film'] .stack > .panel {
+    flex: 0 1 auto;
+  }
+  .screen[data-page='film'] .reelHead {
+    position: sticky;
+    top: clamp(38px, 5vh, 50px);
+    z-index: 1;
+  }
+  .screen:is([data-page='album'], [data-page='career']) > .stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .screen[data-page='boosters'] > .stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .screen[data-page='boosters'] :is(.briefBanner, .staffGrid) {
+    grid-column: 1/-1;
+  }
+  .screen[data-page='boosters'] .staffGrid {
+    grid-template-columns: none;
+    gap: var(--gap);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .screen[data-page='boosters'] .staffCard {
+    padding: 14px;
+    gap: 9px;
+  }
+  .screen[data-page='boosters'] .staffCard .meter {
+    margin: 0;
+  }
+  .screen[data-page='boosters'] .donorList {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+}
+/* The Office keeps the three next actions in view while its lists grow. */
+@media (min-width: 941px) and (min-height: 640px) {
+  .screen[data-page='office'] {
+    container-type: size;
+  }
+  .dashboard {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+    grid-template-columns: minmax(0, 2fr) minmax(303px, 1fr);
+    grid-template-rows: minmax(180px, 36fr) minmax(153px, 31fr) minmax(109px, 33fr) clamp(
+        30px,
+        4vh,
+        41px
+      );
+  }
+  .dashboard .hero {
+    height: auto;
+    min-height: 0;
+    padding: 0 4%;
+    border: 1px solid var(--edge);
+  }
+  .dashboard .heroText {
+    margin: 0 0 10px;
+    max-width: 62%;
+  }
+  .dashboard .hero h1 {
+    font-size: clamp(29px, min(5.3cqw, 7cqh), 68px);
+    margin: 6px 0;
+  }
+  .dashboard .hero .headlineSub {
+    margin: 6px 0;
+  }
+  .dashboard .hero .btn {
+    margin-top: 7px;
+    padding: 8px 15px;
+    font-size: 12px;
+  }
+  .dashboard .hero .meta {
+    gap: 7px;
+    font-size: 13px;
+  }
+  .hero .dots {
+    bottom: 9px;
+  }
+  .hero .pager {
+    right: 12px;
+    bottom: 10px;
+  }
+  .nationalArt .face {
+    width: 46%;
+    height: 104%;
+  }
+  .dashboard .resources {
+    padding-bottom: 4px;
+  }
+  .resource {
+    padding: 0 15px;
+    min-height: 0;
+  }
+  .resource .meter {
+    margin-top: 6px;
+    height: 5px;
+  }
+  .resource.r0 strong {
+    font-size: clamp(24px, 3.3vh, 37px);
+  }
+  .resource .openRoom {
+    margin-top: 4px;
+  }
+  .dashboard .officeBrief {
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .dashboard .officeBrief .panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .dashboard .briefItem {
+    padding: 4px 12px;
+    gap: 9px;
+    flex: 1;
+  }
+  .dashboard .briefItem strong {
+    min-width: 34px;
+    padding: 4px 3px;
+    font-size: 15px;
+  }
+  .briefItem span,
+  .dashboard .msg span {
+    min-width: 0;
+  }
+  .dashboard .briefItem small,
+  .dashboard .briefItem b {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dashboard .briefItem small {
+    margin: 3px 0 0;
+  }
+  .dashboard .briefItem svg {
+    margin-left: auto;
+  }
+  .dashboard .officeFeed {
+    grid-column: 2;
+    grid-row: 2/4;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(98px, 32%);
+  }
+  .officeFeed .panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .officeFeed .msg {
+    flex: 1;
+    gap: 9px;
+    padding: 7px 12px;
+  }
+  .officeFeed .disc {
+    width: 31px;
+    height: 31px;
+  }
+  .officeFeed .msg small {
+    margin-top: 4px;
+  }
+  .classCard {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 12px 18px;
+  }
+  .classCard h1 {
+    margin: 5px 0 8px;
+    font-size: clamp(27px, 4vh, 49px);
+  }
+  .dashboard > .panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+  }
+  .dashboard .emptyBoard {
+    margin: auto 0;
+    padding: 10px 16px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 10px;
+    align-items: center;
+  }
+  .emptyBoard .btn {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .emptyBoard p {
+    margin: 4px 0 0;
+  }
+  .screen .short td {
+    padding-block: 6px;
+  }
+  .dashboard .short .person .face {
+    width: 29px !important;
+    height: 29px !important;
+  }
+}
+@media (min-width: 941px) and (max-height: 800px) {
+  .dashboard .resource .meter {
+    margin-top: 3px;
+    height: 4px;
+  }
+  .resource .openRoom {
+    margin-top: 2px;
+  }
+  .dashboard .briefItem {
+    padding-block: 3px;
+  }
+  .dashboard .briefItem small {
+    margin-top: 1px;
+  }
+  .dashboard .hero h1 {
+    font-size: clamp(27px, min(4.1cqw, 6cqh), 43px);
+  }
+  .officeFeed .msg {
+    padding-block: 5px;
+  }
+  .dashboard .emptyBoard {
+    padding-block: 6px;
+  }
+  .classCard .kicker {
+    letter-spacing: 1px;
+  }
+  .app nav .group {
+    margin-block: 6px 3px;
+  }
+  .screen .panel > header {
+    min-height: 35px;
+  }
+  .dashboard .msg {
+    padding-block: 4px;
+  }
+  .playerFile .two .line {
+    padding-block: 4px;
+  }
+  .playerFile .two p {
+    line-height: 1.35;
+  }
+  .screen .panel > header h2 {
+    font-size: 19px;
+  }
+  .app nav .navitem {
+    font-size: 12.5px;
+    height: clamp(23px, calc((100dvh - 226px) / 17), 34px);
+  }
+  .staffCard .staffStats {
+    margin-block: 5px;
+  }
+}
+@media (max-width: 940px), (max-height: 639px) {
+  .app .top {
+    position: sticky;
+    top: 0;
+  }
+  .heading {
+    margin-block: 14px;
+  }
+  .wire {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .wire strong {
+    font-size: 13px;
+    padding: 0 15px 0 8px;
+  }
+  .seasonTrack {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .heading h1 {
+    gap: 6px;
+    font-size: 24px;
+  }
+  .heading h1:before,
+  .heading:after {
+    display: none;
+  }
+  .heading .mini {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .funds {
+    font-size: 0;
+  }
+  .funds b {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen {
+    animation: enterGame 0.16s ease-out;
+  }
+  @keyframes enterGame {
+    from {
+      opacity: 0.6;
+      translate: 5px 0;
+    }
+  }
+}
+.unitTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.unitTabs button {
+  padding: 7px 12px;
+  color: var(--sub);
+  font-weight: 660;
+  border-bottom: 3px solid transparent;
+}
+.unitTabs button[aria-pressed='true'] {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+.unitTabs button:hover {
+  background: var(--raised);
+}
+.unitTabs span {
+  margin-left: 6px;
+  font-size: 11px;
+}
+.playerActions {
+  border-top: 1px solid var(--edge);
+  padding: 10px 18px 16px;
+  background: #10151d;
+}
+.playerActions .line {
+  padding: 0;
+  border: none;
+}
+.playerActions .actions {
+  margin-top: 8px;
+  gap: 6px;
+}
+.playerActions .btn {
+  font-size: 12px;
+  padding: 8px 10px;
+  flex: auto;
+  justify-content: center;
+}
+@media (min-width: 760px) and (min-height: 600px) {
+  .dialog.playerFile {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    width: min(990px, 100%);
+    max-height: 94dvh;
+    border-radius: 9px;
+  }
+  .playerFile > :not(.pad) {
+    flex: none;
+  }
+  .playerFile > .pad {
+    overflow: auto;
+  }
+  .playerFile > header {
+    min-height: 42px;
+  }
+  .playerFile .bio {
+    padding: 11px 18px;
+  }
+  .playerFile .bio .face {
+    height: 80px !important;
+    width: 80px !important;
+  }
+  .playerFile .bio h1 {
+    font-size: 32px;
+    margin: 0 0 4px;
+  }
+  .playerFile .tabs button {
+    padding: 10px 16px;
+  }
+  .playerFile .two .line {
+    margin: 0;
+    padding: 5px 0;
+  }
+  .playerFile .two .mark {
+    height: 23px;
+    width: 23px;
+  }
+  .playerFile .two h3 {
+    margin-bottom: 7px;
+  }
+  .playerFile .two p {
+    margin: 6px 0;
+  }
+  .playerActions .hoursLeft {
+    font-size: 23px;
+  }
+}
+@media (min-width: 941px) and (max-height: 780px) {
+  .screen .roomPlayer {
+    padding-block: 5px;
+  }
+  .calendarSplit .calendarRow {
+    padding-block: 4px;
+  }
+  .pipelineBody .line {
+    padding-block: 5px;
+  }
+  .screen[data-page='boosters'] .staffCard {
+    padding: 10px 13px;
+    gap: 7px;
+  }
+}
+@media (max-width: 740px) {
+  .unitTabs {
+    gap: 4px;
+  }
+  .unitTabs button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .unitTabs span {
+    display: none;
+  }
+}
+.deskTabs {
+  display: none;
+}
+@media (max-width: 940px) {
+  .deskTabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+  .deskTabs button {
+    padding: 9px 0;
+    font-weight: 650;
+    font-size: 12px;
+    color: var(--sub);
+    border-bottom: 3px solid transparent;
+  }
+  .deskTabs button[aria-pressed='true'] {
+    color: var(--yellow);
+    border-color: var(--yellow);
+  }
+  .dashboard .officeBrief {
+    display: contents;
+  }
+  .dashboard:not([data-desk='staff']) .officeBrief > .panel:first-child,
+  .dashboard:not([data-desk='boosters']) .officeBrief > .panel:last-child,
+  .dashboard:not([data-desk='targets']) > .panel:not(.resources),
+  .dashboard:not([data-desk='mail']) .officeFeed {
+    display: none;
+  }
+  .dashboard .panel > header {
+    min-height: 38px;
+    padding-inline: 12px;
+  }
+  .dashboard .resources header {
+    display: none;
+  }
+  .dashboard .resources {
+    padding-block: 10px;
+  }
+  .dashboard .briefItem,
+  .dashboard .msg {
+    padding: 8px 12px;
+  }
+  .dashboard .officeFeed {
+    overflow: auto;
+    display: flex;
+  }
+  .officeFeed :is(.panel, .classCard) {
+    flex: none;
+  }
+  .dashboard .officeFeed .classCard {
+    padding: 12px 16px;
+  }
+  .dashboard .classCard h1 {
+    font-size: 24px;
+    margin-block: 5px;
+  }
+  .screen .query {
+    margin: 0;
+  }
+  .screen .filters {
+    gap: 6px;
+  }
+  .screen .tools {
+    margin-bottom: 10px;
+  }
+  .screen .filters :is(select, .btn, .query) {
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+  .screen .needs {
+    padding: 8px 10px;
+    margin-bottom: 9px;
+  }
+  .screen .needs .needGrid button {
+    flex-direction: row;
+    padding: 5px 3px;
+    gap: 3px;
+  }
+  .needGrid .needed b {
+    font: 700 14px var(--display);
+  }
+  .screen .panel:has(.scroll) > header {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+  .screen .panel:has(.scroll) > header h2 {
+    font-size: 18px;
+  }
+  .screen td,
+  .screen th {
+    padding: 8px 6px;
+  }
+  .screen .person .face {
+    width: 30px !important;
+    height: 30px !important;
+  }
+}
+@media (max-width: 940px) and (min-height: 680px) {
+  .app:has(.screen[data-page='office']) main {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  .app .top {
+    flex-shrink: 0;
+  }
+  .workspace:has(.dashboard) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    width: 100%;
+    padding-bottom: 10px;
+  }
+  .screen[data-page='office'] {
+    flex: 1;
+    min-height: 0;
+  }
+  .dashboard {
+    height: 100%;
+    grid-template-rows: clamp(185px, 27dvh, 270px) auto auto minmax(0, 1fr) 32px;
+    align-items: stretch;
+    gap: 9px;
+  }
+  .dashboard .hero {
+    height: auto;
+    min-height: 0;
+  }
+  .dashboard > .panel:not(.resources),
+  .officeBrief > .panel {
+    overflow: auto;
+  }
+  .dashboard .panel > header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .dashboard .hero h1 {
+    max-width: 100%;
+    font-size: clamp(26px, 7.5vw, 46px);
+  }
+  .dashboard .heroText {
+    max-width: 63%;
+  }
+  .dashboard .hero .meta {
+    flex-wrap: wrap;
+    row-gap: 3px;
+  }
+  .dashboard .hero .dots {
+    bottom: 10px;
+  }
+  .dashboard .hero .btn {
+    margin-top: 7px;
+  }
+  .dashboard .hero .face {
+    max-height: 100%;
+  }
+  .dashboard .emptyBoard {
+    padding: 12px;
+  }
+  .screen:is([data-page='board'], [data-page='search'], [data-page='visits']) > .panel:has(.scroll) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 453px);
+    min-height: 170px;
+  }
+  .screen .pagination {
+    padding: 6px;
+    justify-content: center;
+    font-size: 11px;
+  }
+  .screen .pagination .btn {
+    padding: 2px 8px;
+  }
+}

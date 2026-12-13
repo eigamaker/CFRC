@@ -51,6 +51,15 @@ export function Roster({ moneyPage = false }) {
   const [key, sort] = useState(moneyPage ? 6 : 3)
   const [dir, order] = useState(-1)
   const rooms = plan(g).filter((r) => pos === -1 || pos === r.pos)
+  const groups = [
+    [t('Skill positions', 'スキル'), [0, 1, 2, 3]],
+    [t('O-line & D-line', '攻守ライン'), [4, 5, 6, 7]],
+    [t('LB & secondary', 'LB・DB'), [8, 9, 10]],
+    [t('Specialists', 'スペシャリスト'), [11, 12]],
+    [t('All', 'すべて'), P.map((_, i) => i)],
+  ] as const
+  const [group, showGroup] = useState(0)
+  const visible: readonly number[] = groups[group][1]
   const seniors = team.players.filter((p) => p.year >= 4).length
   const cols = [
     'POS',
@@ -160,61 +169,90 @@ export function Roster({ moneyPage = false }) {
         </small>
       )}
       {view === 0 ? (
-        <div className="rooms">
-          {rooms.map((r) => (
-            <section key={r.pos} className="panel room">
-              <div className="briefLine">
-                <h2>
-                  {P[r.pos]}{' '}
-                  <small>
-                    {r.current} {t('players', '在籍')}
-                  </small>
-                </h2>
-                <button className="link" onClick={() => go(g.day ? 'portal' : 'search', ':' + P[r.pos])}>
-                  {t('Need', '必要')} {r.need} ↗
-                </button>
-              </div>
-              <div className="roomDetail">
+        <>
+          <div className="unitTabs" role="group" aria-label={t('Position groups', 'ポジショングループ')}>
+            {groups.map(([label, positions], i) => (
+              <button
+                key={label}
+                aria-pressed={pos === -1 && i === group}
+                onClick={() => {
+                  select(-1)
+                  showGroup(i)
+                }}
+              >
+                {label}{' '}
                 <span>
-                  {t('Target', '目標')} {r.target} · {t('Returning', '残留')} {r.current - r.seniors} ·{' '}
-                  {t('Commits', '内定')} {r.commits}
+                  {team.players.filter((p) => (positions as readonly number[]).includes(p.pos)).length}
                 </span>
-                {r.need > 0 && <strong>{breakdown(team, r, ja)}</strong>}
-              </div>
-              {sorted
-                .filter((p) => p.pos === r.pos)
-                .map((p) => (
-                  <button className="roomPlayer" key={p.id} onClick={() => profile(p.id)} title={p.name}>
+              </button>
+            ))}
+          </div>
+          <div className="rooms" key={group + ':' + pos}>
+            {rooms
+              .filter((r) => pos !== -1 || visible.includes(r.pos))
+              .map((r) => (
+                <section key={r.pos} className="panel room">
+                  <div className="briefLine">
+                    <h2>
+                      {P[r.pos]}{' '}
+                      <small>
+                        {r.current} {t('players', '在籍')}
+                      </small>
+                    </h2>
+                    <button
+                      className="link"
+                      onClick={() => go(g.day ? 'portal' : 'search', ':' + P[r.pos])}
+                    >
+                      {t('Need', '必要')} {r.need} ↗
+                    </button>
+                  </div>
+                  <div className="roomDetail">
                     <span>
-                      {p.name[0]}. {p.name.split(' ').slice(1).join(' ')}
+                      {t('Target', '目標')} {r.target} · {t('Returning', '残留')} {r.current - r.seniors}{' '}
+                      · {t('Commits', '内定')} {r.commits}
                     </span>
-                    <b className={p.year === 4 ? 'senior' : ''}>{years[p.year]}</b>
-                    <strong>{p.talent}</strong>
-                    <span>
-                      {key === 4
-                        ? p.games + ' GP'
-                        : key === 5
-                          ? p.starts + ' GS'
-                          : key === 7
-                            ? p.stats + ' ' + stat(p.pos)
-                            : key === 8
-                              ? p.year === 4
-                                ? '—'
-                                : risk(p) + '%'
-                              : p.nil
-                                ? money(p.nil)
-                                : onAid(p)
-                                  ? t('Aid only', '奨学金')
-                                  : t('Walk-on', '奨学金なし')}
-                    </span>
-                    <i>{p.injury ? 'OUT' : p.retained ? '✓' : p.red ? 'RS' : ''}</i>
-                  </button>
-                ))}
-            </section>
-          ))}
-        </div>
+                    {r.need > 0 && <strong>{breakdown(team, r, ja)}</strong>}
+                  </div>
+                  {sorted
+                    .filter((p) => p.pos === r.pos)
+                    .map((p) => (
+                      <button
+                        className="roomPlayer"
+                        key={p.id}
+                        onClick={() => profile(p.id)}
+                        title={p.name}
+                      >
+                        <span>
+                          {p.name[0]}. {p.name.split(' ').slice(1).join(' ')}
+                        </span>
+                        <b className={p.year === 4 ? 'senior' : ''}>{years[p.year]}</b>
+                        <strong>{p.talent}</strong>
+                        <span>
+                          {key === 4
+                            ? p.games + ' GP'
+                            : key === 5
+                              ? p.starts + ' GS'
+                              : key === 7
+                                ? p.stats + ' ' + stat(p.pos)
+                                : key === 8
+                                  ? p.year === 4
+                                    ? '—'
+                                    : risk(p) + '%'
+                                  : p.nil
+                                    ? money(p.nil)
+                                    : onAid(p)
+                                      ? t('Aid only', '奨学金')
+                                      : t('Walk-on', '奨学金なし')}
+                        </span>
+                        <i>{p.injury ? 'OUT' : p.retained ? '✓' : p.red ? 'RS' : ''}</i>
+                      </button>
+                    ))}
+                </section>
+              ))}
+          </div>
+        </>
       ) : (
-        <section className="panel scroll">
+        <section className="panel scroll" key={view + ':' + pos}>
           {view === 1 ? (
             <table className="dense">
               <thead>

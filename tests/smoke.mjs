@@ -59,8 +59,38 @@ await click('Advanced settings')
 await page.getByLabel('World seed').fill('16')
 await click('Done')
 await start('Alex Morgan')
+const fitsWindow = async () => {
+  const extra = await page.evaluate(() => [
+    document.documentElement.scrollWidth - innerWidth,
+    document.documentElement.scrollHeight - innerHeight,
+  ])
+  assert.ok(
+    extra.every((n) => n <= 1),
+    'Page overflow ' + extra,
+  )
+}
+await page.setViewportSize({ width: 1280, height: 680 })
+await fitsWindow()
+assert.ok(await page.locator('.wire').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight))
+await page.setViewportSize({ width: 390, height: 844 })
+for (const [label, selector] of [
+  ['Boosters', '.officeBrief .panel:last-child'],
+  ['Board', '.emptyBoard'],
+  ['Inbox', '.officeFeed'],
+  ['Staff', '.officeBrief .panel:first-child'],
+]) {
+  await page.locator('.deskTabs').getByRole('button', { name: label }).click()
+  assert.equal(await page.locator(selector).isVisible(), true)
+  await fitsWindow()
+}
+await page.setViewportSize({ width: 1440, height: 960 })
 assert.match(await page.locator('.hero .meta').innerText(), /#1 National/)
 await click('View profile')
+assert.ok(
+  await page
+    .locator('.playerActions')
+    .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+)
 await close()
 // The inbox contains leads. None are automatically put on the board.
 assert.equal(await page.locator('.emptyBoard').count(), 1)
@@ -100,6 +130,13 @@ await close()
 await close()
 await click('Prospects')
 await snap('list')
+const players = page.locator('.screen .scroll')
+assert.ok(await players.evaluate((el) => el.clientHeight > 200 && el.clientHeight < el.scrollHeight))
+await players.evaluate((el) => (el.scrollTop = 500))
+await click('Next page')
+assert.equal(await players.evaluate((el) => el.scrollTop), 0)
+await click('Previous page')
+await fitsWindow()
 await page.locator('input[type=checkbox]').nth(0).check()
 await page.locator('input[type=checkbox]').nth(1).check()
 await click('Compare')
@@ -125,7 +162,19 @@ for (const name of [
   await page.locator('nav').getByText(name, { exact: true }).click()
   if (['Film Room', 'Visits', 'Transfer Portal', 'Big Board'].includes(name))
     assert.equal(await page.locator('.needGrid button').count(), 13)
+  await fitsWindow()
   if (name === 'Roster') {
+    await page.locator('.unitTabs').getByRole('button', { name: /^All/ }).click()
+    assert.equal(await page.locator('.roomPlayer').count(), 92)
+    assert.ok(
+      await page
+        .locator('.room')
+        .evaluateAll((cards) => cards.every((el) => el.scrollHeight <= el.clientHeight + 1)),
+    )
+    await page
+      .locator('.unitTabs')
+      .getByRole('button', { name: /Skill positions/ })
+      .click()
     await page.getByLabel('Filter position').selectOption('0')
     assert.equal(await page.locator('.roomPlayer').count(), 4)
     await page.locator('.roomPlayer').first().click()
