@@ -25,7 +25,7 @@ const snap = async (s) => {
 const close = () => page.keyboard.press('Escape')
 assert.equal(await page.locator('html').getAttribute('lang'), 'en')
 page.on('dialog', (dialog) => dialog.accept())
-const targets = () => page.locator('.hero h1, .dashboard .person b').allTextContents()
+const targets = () => page.locator('.hero h1, .officeBrief .briefItem b').allTextContents()
 const start = async (name) => {
   await page.getByLabel('Coach name').fill(name)
   await click('Start career')
@@ -62,15 +62,41 @@ await start('Alex Morgan')
 assert.match(await page.locator('.hero .meta').innerText(), /#1 National/)
 await click('View profile')
 await close()
-// The national news carousel and our priority targets are independent.
-await page.locator('.dashboard .person').first().click()
+// The inbox contains leads. None are automatically put on the board.
+assert.equal(await page.locator('.emptyBoard').count(), 1)
+await page.locator('nav').getByText('Film Room', { exact: true }).click()
+await page
+  .locator('.reelRow')
+  .first()
+  .getByRole('button', { name: /Analyze/ })
+  .click()
+await page.getByText('Analysis results').waitFor()
+await page.locator('nav').getByText('The Office').click()
+await page.locator('nav').getByText('Film Room', { exact: true }).click()
+await page.getByText('Analysis results').waitFor()
+await click('Analyze batch')
+assert.equal(
+  await page
+    .locator('.reelRow')
+    .getByRole('button', { name: /Analyze/ })
+    .count(),
+  0,
+)
+await page.locator('nav').getByText('The Office').click()
+assert.equal(await page.locator('.emptyBoard').count(), 1)
+await page.locator('.dashboard .msg').filter({ hasText: 'checks in' }).first().click()
+await click('Player file')
 await snap('bio')
 await click('Scout 2h')
-await click('Watch film')
-await click('Game tape 1')
-await close()
-await click('Make offer')
+assert.equal(await page.getByRole('button', { name: /Watch film/ }).count(), 0)
+await click('Offer scholarship')
 await click('Confirm')
+await click('Propose NIL')
+await page.getByLabel('Contract term').selectOption('4')
+await snap('nil-terms')
+assert.match(await page.locator('.terms .proposal').innerText(), /2030/)
+await click('Confirm')
+await close()
 await close()
 await click('Prospects')
 await snap('list')
@@ -85,13 +111,12 @@ for (const name of [
   'Roster',
   'Coaching Staff',
   'Boosters',
-  'Gameday',
   'Rankings',
   'My Recruits',
   'Career',
   'NIL & Finances',
   'Visits',
-  'Calendar',
+  'Calendar & Gameday',
   'Transfer Portal',
   'National Network',
   'Big Board',
@@ -111,7 +136,8 @@ for (const name of [
     assert.equal(await page.locator('.dense tbody tr').count(), 4)
   }
   if (name === 'Coaching Staff') assert.equal(await page.locator('.staffBio').count(), 3)
-  if (name === 'Calendar') assert.match(await page.locator('.milestone').innerText(), /Mar 23, 2026/)
+  if (name === 'Calendar & Gameday')
+    assert.match(await page.locator('.milestone').innerText(), /Mar 23, 2026/)
 }
 await click('Advance Week')
 await page.waitForSelector('.busy', { state: 'hidden' })
@@ -150,11 +176,6 @@ await page.getByText('Load', { exact: true }).first().waitFor()
 await close()
 await click('Advance Week')
 await page.waitForSelector('text=Week 11 · Offseason')
-// A second watched player announces the week after our signing.
-await page.waitForSelector('.broadcast')
-await click('Reveal now')
-await page.locator('.announced').waitFor()
-await click('Continue')
 await page.locator('.save').click()
 await page.getByText('Load', { exact: true }).first().click()
 await page.waitForSelector('text=Week 10 · Offseason')

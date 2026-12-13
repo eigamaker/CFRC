@@ -1,3 +1,4 @@
+import { restoreContracts } from './contracts'
 import { Needs, Staff, Boosters } from './Staff'
 import { EventView } from './broadcast'
 import { respond, situations } from './stories'
@@ -19,7 +20,6 @@ import {
   Shirt,
   Wallet,
   ArrowLeftRight,
-  Trophy,
   Newspaper,
   Globe2,
   BookOpen,
@@ -39,9 +39,9 @@ import {
 } from 'lucide-react'
 import { schools as S, rules, roles } from './schools'
 import { type Game, type Story, type Player, type Pair, locate, money, margin, you } from './engine'
-import { C, type Page, type View, Face, Shell, Mark, date, Field, MapView, useGame, colors } from './ui'
-import { Album, Career, Calendar, Messages, Office, World, Games, Roster } from './program'
-import { Board, Films, Profile, Deal, ActButton } from './recruit'
+import { C, type Page, type View, Face, Shell, Mark, date, MapView, useGame, colors } from './ui'
+import { Album, Career, Calendar, Messages, Office, World, Roster } from './program'
+import { Board, Films, Profile, Deal } from './recruit'
 import '@fontsource-variable/inter/index.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
@@ -55,7 +55,7 @@ import { valid } from './save'
 const nav: [Page, LucideIcon, string, string][] = [
   ['office', LayoutDashboard, 'The Office', 'オフィス'],
   ['inbox', Inbox, 'Inbox', '受信箱'],
-  ['calendar', CalendarDays, 'Calendar', 'カレンダー'],
+  ['calendar', CalendarDays, 'Calendar & Gameday', '年間予定・試合'],
   ['board', ClipboardList, 'Big Board', 'ボード'],
   ['search', UsersRound, 'Prospects', '候補一覧'],
   ['film', Film, 'Film Room', '映像室'],
@@ -66,7 +66,6 @@ const nav: [Page, LucideIcon, string, string][] = [
   ['money', Wallet, 'NIL & Finances', 'NIL・予算'],
   ['boosters', Handshake, 'Boosters', '寄付団体'],
   ['portal', ArrowLeftRight, 'Transfer Portal', '移籍市場'],
-  ['games', Trophy, 'Gameday', '試合'],
   ['network', Newspaper, 'National Network', '全米ニュース'],
   ['world', Globe2, 'Rankings', 'ランキング'],
   ['album', BookOpen, 'My Recruits', '獲得選手'],
@@ -76,7 +75,7 @@ const labels: Record<number, Pair> = {
   0: ['Overview', '概要'],
   3: ['Recruiting', 'リクルート'],
   8: ['Program', 'チーム'],
-  14: ['Around the game', '記録・キャリア'],
+  13: ['Around the game', '記録・キャリア'],
 }
 function Saves({ start }: { start: (g: Game) => void }) {
   const { t, g, save } = useGame(),
@@ -233,7 +232,7 @@ function App({
   changeLang: () => void
   newCareer: (g: Game) => void
 }) {
-  const [g, replace] = useState(initial)
+  const [g, replace] = useState(() => restoreContracts(initial))
   const t = (a: string, b: string) => (ja ? b : a)
   const [page, pageTo] = useState<Page>('office'),
     [filter, select] = useState(''),
@@ -295,7 +294,7 @@ function App({
     window.scrollTo(0, 0)
   }
   function start(data: Game) {
-    replace(data)
+    replace(restoreContracts(data))
     persist(data)
     go('office')
   }
@@ -388,8 +387,6 @@ function App({
         return <Staff />
       case 'boosters':
         return <Boosters />
-      case 'games':
-        return <Games />
       case 'career':
         return <Career />
       case 'album':
@@ -531,7 +528,10 @@ function App({
                 </div>
               ) : (
                 <div className="row mini">
-                  <Clock size={15} /> {g.hours}h · {money(margin(g))}
+                  <b className="hoursLeft">
+                    <Clock size={17} /> {g.hours}h
+                  </b>{' '}
+                  {money(margin(g))}
                 </div>
               )}
             </div>
@@ -602,8 +602,8 @@ function App({
               <h3>02 / {t('Make your pitch', '交渉する')}</h3>
               <p>
                 {t(
-                  'Call to uncover motives. Offer NIL before the listed decision week. Interest is not a guarantee. Keep promises and save room for transfers.',
-                  '電話で動機を探り、決断週の前にNILを提示。関心が高くても確定ではありません。約束を守り、移籍枠を残しましょう。',
+                  'Call to uncover motives. Offer a scholarship first, then negotiate optional NIL. Interest is not a guarantee. Keep promises and save room for transfers.',
+                  '電話で動機を探り、奨学金を提示した後、必要に応じてNILを交渉。関心が高くても確定ではありません。約束を守り、移籍枠を残しましょう。',
                 )}
               </p>
               <h3>03 / {t('Follow their careers', '成長を見届ける')}</h3>
@@ -635,14 +635,6 @@ function App({
           <EventView e={e} />
         ) : p && v === 'profile' ? (
           <Profile p={p} />
-        ) : p && v === 'clip' ? (
-          <Shell title={p.name + ' · Film Room'} wide>
-            <div className="pad">
-              <Field p={p} />
-              <p />
-              <ActButton p={p} a="film" />
-            </div>
-          </Shell>
         ) : p && v ? (
           <Deal p={p} view={v} />
         ) : g.queue.length ? (

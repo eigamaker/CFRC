@@ -34,7 +34,8 @@ test('deterministic signing, replay, coaching and draft', () => {
   p.interest = 90
   p.met = p.family + 1
   act(g, p, 'call', p.motive)
-  act(g, p, 'offer', p.ask, 1)
+  act(g, p, 'offer', 0, 1)
+  act(g, p, 'nil', p.ask)
   const copy = JSON.parse(JSON.stringify(g))
   for (let i = 0; i < 11; i++) {
     advance(g)
@@ -118,7 +119,8 @@ test('each drive reconciles with its scoreboard, then retention and a ten-day po
   const q = g.pool.find((p) => p.portal)!
   expect(q).toBeDefined()
   expect(range(q)).toBe(String(q.talent))
-  act(g, q, 'offer', q.ask)
+  act(g, q, 'offer')
+  act(g, q, 'nil', q.ask)
   for (let i = 1; i <= 10; i++) {
     expect(g.day).toBe(i)
     advance(g)
@@ -148,7 +150,8 @@ test('fresh worlds randomize recruits and rosters while an explicit seed reprodu
   expect(a.seed).not.toBe(b.seed)
   const replay = create(0, a.name, a.seed)
   expect(JSON.stringify(replay)).toBe(JSON.stringify(a))
-  expect(a.board).not.toEqual(b.board)
+  expect(a.board).toEqual([])
+  expect(b.board).toEqual([])
   for (const key of ['name', 'face', 'state', 'pos', 'talent', 'growth', 'family', 'motive'] as const) {
     expect(a.pool.slice(0, 8).map((p) => p[key])).not.toEqual(b.pool.slice(0, 8).map((p) => p[key]))
     expect(you(a).players.map((p) => p[key])).not.toEqual(you(b).players.map((p) => p[key]))
@@ -158,7 +161,7 @@ test('fresh worlds randomize recruits and rosters while an explicit seed reprodu
   ).toBe(true)
 })
 
-test('annual shortlists draw from the new class, and inbox stories reference those players', () => {
+test('annual leads draw from the new class, and inbox stories reference those players', () => {
   const g = create(0, 'Alex', 73)
   const initial = g.pool.slice(0, 8)
   const ids = new Set(g.pool.map((p) => p.id))
@@ -170,8 +173,8 @@ test('annual shortlists draw from the new class, and inbox stories reference tho
     ),
   ).toBe(true)
   const targets = g.pool.slice(0, 8)
-  expect(g.board).toEqual(targets.map((p) => p.id))
-  expect(new Set(g.board).size).toBe(8)
+  expect(g.board).toEqual([])
+  expect(new Set(targets.map((p) => p.id)).size).toBe(8)
   expect(g.films).toContain(targets[6].id)
   expect(g.demand).toBe(targets[2].id)
   for (const key of ['name', 'rank', 'pos', 'talent', 'due'] as const) {

@@ -9,7 +9,7 @@ import { ArrowRight, X, Star, Check, Pause, Play, RotateCcw } from 'lucide-react
 import { geoPath } from 'd3-geo'
 import { feature } from 'topojson-client'
 import atlas from 'us-atlas/states-albers-10m.json'
-import { type Game, type Player, type Story, type Pair, rnd } from './engine'
+import { money, type Game, type Player, type Story, type Pair, rnd } from './engine'
 import { schools as S, positions as P, states } from './schools'
 export type Page =
   | 'office'
@@ -25,7 +25,6 @@ export type Page =
   | 'roster'
   | 'money'
   | 'portal'
-  | 'games'
   | 'network'
   | 'career'
   | 'album'
@@ -36,7 +35,7 @@ export type View =
   | 'family'
   | 'call'
   | 'visit'
-  | 'clip'
+  | 'nil'
   | 'compare'
   | 'settings'
   | 'new'
@@ -208,7 +207,9 @@ export function Badge({ p }: { p: Player }) {
   ) : (
     <span className={'pill ' + (p.offer >= 0 ? 'green' : '')}>
       {p.offer >= 0
-        ? t('Offered', '提示済')
+        ? p.offer > 0
+          ? 'NIL · ' + money(p.offer)
+          : t('Scholarship', '奨学金')
         : p.due <= (p.portal ? g.day : g.week) + 2
           ? t('Finalists', '最終候補')
           : p.visit
@@ -403,7 +404,7 @@ export function MapView() {
     </div>
   )
 }
-export function Field({ p, match = false }: { p?: Player; match?: boolean }) {
+export function Field({ p }: { p?: Player }) {
   const { t } = useGame()
   const [clip, setClip] = useState(0),
     [progress, set] = useState(0),
@@ -415,9 +416,8 @@ export function Field({ p, match = false }: { p?: Player; match?: boolean }) {
     return () => clearInterval(timer)
   }, [playing, speed])
   const f = progress / 100,
-    id = p?.id || 33,
-    quality = (p?.talent || 70) / 100
-  const dist = match ? 0.86 : Math.min(0.88, quality * (clip === 0 ? 1 : 0.5 + rnd(id, clip) * 0.75))
+    id = p?.id || 33
+  const dist = 0.86
   const x = 140 + 590 * dist * f,
     y = 122 + Math.sin(5 * f) * 45 + clip * 25
   const defense = p && p.pos > 5 && p.pos < 11

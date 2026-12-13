@@ -1,9 +1,9 @@
 import { ArrowRight, Check, Handshake } from 'lucide-react'
 import { Portrait } from './Coach'
 import { money, spots, you } from './engine'
-import { positions as P, schools, rules } from './schools'
+import { positions as P, schools } from './schools'
 import { Panel, Meter, useGame } from './ui'
-import { backers, coachStaff, lead, meetBacker, plan, requests } from './strategy'
+import { backers, coachStaff, lead, meetBacker, plan, requests, breakdown, priority } from './strategy'
 import { date } from './dates'
 
 export function Needs() {
@@ -25,7 +25,7 @@ export function Needs() {
             key={r.pos}
             className={r.need ? 'needed' : ''}
             title={
-              lead(r.pos) + ' · ' + requests(team, r.pos, ja) + ' / ' + t('Find prospects', '候補検索')
+              lead(r.pos) + ' · ' + breakdown(team, r, ja) + ' / ' + t('Find prospects', '候補検索')
             }
             onClick={() => go(g.day ? 'portal' : 'search', ':' + P[r.pos])}
           >
@@ -44,9 +44,7 @@ export function Staff() {
     <div className="stack">
       <div className="staffGrid">
         {coachStaff(g).map((c) => {
-          const top = rooms
-            .filter((r) => lead(r.pos) === c.role && r.need)
-            .sort((a, b) => b.need - a.need)[0]
+          const top = priority(rooms, c.role)
           return (
             <section key={c.role} className="panel staffCard">
               <div className="staffBio">
@@ -90,7 +88,12 @@ export function Staff() {
                   className="link"
                   onClick={() => go(g.day ? 'portal' : 'search', ':' + P[top.pos])}
                 >
-                  {P[top.pos]} × {top.need} · {requests(team, top.pos, ja)} <ArrowRight size={14} />
+                  <span>
+                    {P[top.pos]} · {top.need} {t('open', '人必要')}
+                    <br />
+                    {breakdown(team, top, ja)}
+                  </span>{' '}
+                  <ArrowRight size={14} />
                 </button>
               )}
             </section>
@@ -104,8 +107,8 @@ export function Staff() {
       >
         <p className="hint">
           {t(
-            'Need = target − returners − commitments. Position targets guide recruiting. Only the overall limit is binding.',
-            '必要数 = 目標 − 残留予定者 − 内定者。各ポジションの目標は目安で、上限はチーム全体に適用されます。',
+            'Need = target − returners − commitments. Preference is a scheme tendency. Open roles aim for a 60/40 mix across the whole room. Only the overall roster limit is binding.',
+            '必要数 = 目標 − 残留予定者 − 内定者。得意タイプは戦術上の好み。残留・内定を含む全体で約6対4になるよう希望を配分。上限はチーム全体に適用。',
           )}
         </p>
         <div className="scroll">
@@ -115,13 +118,13 @@ export function Staff() {
                 {[
                   'POS',
                   t('Coach', '担当'),
-                  t('Requested type', '希望タイプ'),
+                  t('Preference', '好み'),
                   t('Target', '目標'),
                   t('Current', '在籍'),
                   t('Seniors', '卒業予定'),
                   t('Commits', '内定'),
-                  t('Type matches', 'タイプ一致'),
-                  t('Need', '必要'),
+                  t('Total need', '不足計'),
+                  t('Open roles', '役割別の希望'),
                 ].map((h) => (
                   <th key={h}>{h}</th>
                 ))}
@@ -144,10 +147,11 @@ export function Staff() {
                   <td>{r.current}</td>
                   <td>{r.seniors}</td>
                   <td>{r.commits}</td>
-                  <td>{r.matched}</td>
+
                   <td>
                     <strong className={r.need ? 'down' : ''}>{r.need}</strong>
                   </td>
+                  <td>{breakdown(team, r, ja)}</td>
                 </tr>
               ))}
             </tbody>
@@ -207,6 +211,9 @@ export function Boosters() {
                 )
               ) : i === 1 ? (
                 t('Sign two players from ', '地元選手を2人獲得 · ') + schools[g.me].state
+              ) : i === 3 ? (
+                t('Sign one 4★ or 5★ prospect. Annual pledge · ', '星4以上を1人獲得。年間寄付額 · ') +
+                money(you(g).patron!.pledge)
               ) : (
                 t(
                   'Sign four players who match staff requests.',
@@ -237,6 +244,39 @@ export function Boosters() {
           </section>
         ))}
       </div>
+      <Panel title={t('Major donors', '大口寄付者')}>
+        <p className="hint">
+          {t(
+            'Core groups remain. Alumni can join or withdraw each summer. Strong relationships reduce the risk of an exit.',
+            '常設3団体に加え、毎夏卒業生の参入・撤退が起こります。関係が良ければ撤退リスクが下がります。',
+          )}
+        </p>
+        <div className="donorList">
+          {g.teams
+            .map((team, i) => ({ team, i }))
+            .filter(({ team }) => team.patron || team.patronPaid)
+            .sort(
+              (a, b) =>
+                Number(b.i === g.me) - Number(a.i === g.me) ||
+                (b.team.patron?.pledge || 0) - (a.team.patron?.pledge || 0),
+            )
+            .map(({ team, i }) => (
+              <div key={i} className="briefLine">
+                <b>{schools[i].name}</b>
+                <span>{team.patron?.name ?? t('Withdrawn', '撤退')}</span>
+                <strong>
+                  {money(team.patronPaid || 0)} → {money(team.patron?.pledge || 0)}
+                </strong>
+              </div>
+            ))}
+        </div>
+        {!g.teams.some((team) => team.patron || team.patronPaid) && (
+          <p className="hint">
+            {t('Next review · ', '次の見直し · ')}
+            {date(g, ja, 26)}
+          </p>
+        )}
+      </Panel>
       <Panel title={t('Funding terms', '寄付条件')}>
         <div className="pad">
           {t(
@@ -253,6 +293,82 @@ export function Boosters() {
             {t('View staff requests', 'スタッフの要望を見る')} <ArrowRight size={14} />
           </button>
         </div>
+      </Panel>
+    </div>
+  )
+}
+
+export function OfficeBrief() {
+  const { g, t, ja, go, profile } = useGame()
+  const team = you(g),
+    rooms = plan(g),
+    focus = g.pool.find((p) => p.id === g.demand)
+  const goal = [
+    focus?.name ?? '—',
+    schools[g.me].state + t(' recruits', '州の選手'),
+    t('Role matches', '希望タイプ'),
+    t('4★ or better', '星4以上'),
+  ]
+  return (
+    <div className="officeBrief">
+      <Panel
+        title={t('Staff priorities', 'スタッフの要望')}
+        link={t('Roster plan', '編成計画')}
+        on={() => go('staff')}
+      >
+        {coachStaff(g).map((c) => {
+          const r = priority(rooms, c.role)
+          return (
+            <button
+              className="briefItem"
+              key={c.role}
+              onClick={() =>
+                c.role === 'HC' || !r ? go('staff') : go(g.day ? 'portal' : 'search', ':' + P[r.pos])
+              }
+            >
+              <strong>{c.role}</strong>
+              <span>
+                <b>
+                  {c.role === 'HC'
+                    ? c.scheme
+                    : r
+                      ? P[r.pos] + ' · ' + r.need + t(' open', '人必要')
+                      : t('Covered', '充足')}
+                </b>
+                <small>
+                  {c.role === 'HC'
+                    ? team.coach + ' · ' + spots(g) + t(' spots left', '枠残り')
+                    : r
+                      ? breakdown(team, r, ja)
+                      : c.name}
+                </small>
+              </span>
+              <ArrowRight size={14} />
+            </button>
+          )
+        })}
+      </Panel>
+      <Panel
+        title={t('Booster requests', '寄付者の要望')}
+        link={t('Boosters', '寄付団体')}
+        on={() => go('boosters')}
+      >
+        {backers(g).map((b) => (
+          <button
+            key={b.id}
+            className="briefItem"
+            onClick={() => (b.id === 0 && focus ? profile(focus.id) : go('boosters'))}
+          >
+            <span>
+              <b>{b.name}</b>
+              <small>
+                {goal[b.id]} · +{b.pct}%
+              </small>
+            </span>
+            <strong>{b.done ? '✓' : b.progress + ' / ' + b.goal}</strong>
+            <ArrowRight size={14} />
+          </button>
+        ))}
       </Panel>
     </div>
   )

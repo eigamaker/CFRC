@@ -1,6 +1,7 @@
+import { hasOffer, eligibleYears, minRenewal, onAid, renewalCost, reserved, payment } from './contracts'
 import { date, deadline } from './dates'
-import { fitsRequest, playerStyle, requests, lead } from './strategy'
-import { ability, risk } from './engine'
+import { plan, fillsNeed, playerStyle, breakdown, lead } from './strategy'
+import { ability, risk, rate } from './engine'
 import { useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
@@ -10,7 +11,6 @@ import {
   Plus,
   Bookmark,
   Search,
-  Play,
   ChevronLeft,
   ChevronRight,
   Star,
@@ -51,6 +51,8 @@ export function Interest({ p }: { p: Player }) {
 }
 export function Board({ page, filter = '' }: { page: string; filter?: string }) {
   const { g, t, open, profile, save, go, ja } = useGame()
+  const rooms = plan(g)
+  const matches = (p: Player) => fillsNeed(you(g), p, rooms[p.pos])
   const compact = page === 'office',
     board = page === 'board' || compact,
     portal = page === 'portal',
@@ -76,11 +78,17 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
       (!visits || p.chosen < 0) &&
       (!st || st === p.state) &&
       (!pos || pos === P[p.pos]) &&
-      (!matchOnly || fitsRequest(you(g), p)) &&
+      (!matchOnly || matches(p)) &&
       p.stars >= min &&
       p.name.toLowerCase().includes(q.toLowerCase()) &&
       (!status ||
-        (status === 'open' ? p.chosen < 0 : status === 'won' ? p.chosen === g.me : p.offer >= 0)),
+        (status === 'open'
+          ? p.chosen < 0
+          : status === 'flip'
+            ? p.chosen >= 0 && p.chosen !== g.me && !p.portal && g.week < 44
+            : status === 'won'
+              ? p.chosen === g.me
+              : p.offer >= 0)),
   )
   const value = (p: Player): string | number =>
     ({
@@ -241,6 +249,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">{t('All statuses', '全状況')}</option>
               <option value="open">{t('Available', '未決定')}</option>
+              {!portal && g.week < 44 && <option value="flip">{t('Rival commits', '他校内定')}</option>}
               <option value="offered">{t('Offered', 'オファー済')}</option>
               <option value="won">{t('Committed here', '自校内定')}</option>
             </select>
@@ -368,7 +377,7 @@ export function Board({ page, filter = '' }: { page: string; filter?: string }) 
                       <td>{range(p)}</td>
                       <td>
                         {fit(you(g), p.pos, p)}{' '}
-                        {fitsRequest(you(g), p) && (
+                        {matches(p) && (
                           <span className="fitMark" title={t('Staff match', '希望と一致')}>
                             ✓
                           </span>
@@ -474,6 +483,7 @@ const jaMotives = ['出場機会', '学業', 'プロへの道', '家族・地元
 const skillNames = ['Speed', 'Strength', 'Technique', 'Awareness', 'Discipline', 'Agility']
 function Report({ p }: { p: Player }) {
   const { g, t, ja } = useGame()
+  const room = plan(g)[p.pos]
   const own = p.school === g.me && you(g).players.includes(p)
   return (
     <div className="report">
@@ -508,12 +518,13 @@ function Report({ p }: { p: Player }) {
                   'Scout: Check consistency against better competition.',
                   '強豪相手の安定感を確認したい。',
                 )
-            : t('Watch film to narrow the projection.', '映像で推定範囲を絞ろう。')}
+            : t('Analyze a reel to narrow the projection.', 'リール分析で推定範囲を絞ろう。')}
       </p>
       <p>
         {t('Coach fit', '戦術適合度')} · {fit(you(g), p.pos, p)}/100
         <br />
-        {lead(p.pos)} · {requests(you(g), p.pos, ja)} {fitsRequest(you(g), p) && '✓'}
+        {lead(p.pos)} · {t('Open roles', '補強希望')} · {breakdown(you(g), room, ja)}{' '}
+        {fillsNeed(you(g), p, room) && '✓'}
       </p>
     </div>
   )
@@ -521,18 +532,21 @@ function Report({ p }: { p: Player }) {
 export function ActButton({ p, a, label }: { p: Player; a: Act; label?: ReactNode }) {
   const { g, t, save, open } = useGame(),
     [h, c, en, ja] = actions[a],
-    err = locked(g, p, a)
+    err =
+      a === 'nil'
+        ? locked(g, p, a, p.chosen === g.me ? Math.max(1, p.nil) : 1, p.term || 1)
+        : locked(g, p, a)
   return (
     <button
       title={err ? t(...err) : t(en, ja)}
       disabled={!!err}
       className={'btn ' + (a === 'offer' ? 'gold' : '')}
       onClick={() => {
-        if (['call', 'family', 'visit', 'offer', 'retain'].includes(a)) open(a as View, p)
+        if (['call', 'family', 'visit', 'offer', 'nil', 'retain'].includes(a)) open(a as View, p)
         else save(act(g, p, a))
       }}
     >
-      {label || t(en, ja)}{' '}
+      {label || (a === 'nil' && p.offer > 0 ? t('Revise NIL', 'NIL再提示') : t(en, ja))}{' '}
       <small>
         {h}h{c ? ' / $' + c + 'K' : ''}
       </small>
@@ -546,7 +560,10 @@ export function Profile({ p }: { p: Player }) {
   const tracked = g.board.includes(p.id),
     fav = g.starred.includes(p.id),
     active = p.school === -1 && g.pool.includes(p),
-    recruit = active && (p.chosen < 0 || (p.chosen === g.me && g.week < 44))
+    recruit =
+      active &&
+      (p.portal ? !!g.day && p.chosen < 0 : g.week < 44) &&
+      (p.chosen >= 0 || p.due > (p.portal ? g.day : g.week))
   const known = p.log?.some((e) => e[0].includes('Call player'))
   return (
     <Shell wide title={t('Player file', '選手ファイル') + '   /   ' + P[p.pos]}>
@@ -615,8 +632,23 @@ export function Profile({ p }: { p: Player }) {
               {active ? (
                 <>
                   <h3>
-                    {t('School race', '志望校')} · {deadline(g, ja, p)}
+                    {p.chosen < 0
+                      ? t('School race', '志望校') + ' · ' + deadline(g, ja, p)
+                      : S[p.chosen].name +
+                        ' · ' +
+                        (recruit ? t('Verbal', '口頭内定') : t('Signed', '契約済み'))}
                   </h3>
+                  {recruit && p.chosen >= 0 && p.chosen !== g.me && (
+                    <p className="challenge">
+                      {p.challenge && hasOffer(p)
+                        ? t('Flip attempt active', '進学先変更を交渉中')
+                        : t(
+                            'Pursue this verbal commit with a scholarship and continued contact.',
+                            '奨学金と継続的な勧誘で進学先変更を狙えます。',
+                          )}{' '}
+                      · {date(g, ja, 44)}
+                    </p>
+                  )}
                   <Interest p={p} />
                   {bids(g, p)
                     .slice(0, 6)
@@ -631,7 +663,7 @@ export function Profile({ p }: { p: Player }) {
                       </div>
                     ))}
                   <p>
-                    {t('Market', '相場')} {money(p.ask)} ·{' '}
+                    {t('Annual NIL estimate', 'NIL年額相場')} {money(p.ask)} ·{' '}
                     {known
                       ? t(motives[p.motive], jaMotives[p.motive])
                       : t('Call to learn priorities', '電話で志望動機を確認')}
@@ -644,7 +676,17 @@ export function Profile({ p }: { p: Player }) {
                     {p.games} GP · {p.starts} GS · {p.stats} {stat(p.pos)}
                   </p>
                   <p>
-                    {money(p.nil)} {p.deal ? ' · ' + t('Through ', '契約 ') + p.deal : ''}{' '}
+                    {onAid(p)
+                      ? t('Scholarship · while enrolled', '奨学金 · 在籍中')
+                      : t('Walk-on', '奨学金なし')}
+                    <br />
+                    NIL · {money(p.nil)} {p.nil && p.deal ? ' · ' + t('Through ', '契約 ') + p.deal : ''}
+                    {p.renewal !== undefined && (
+                      <>
+                        <br />
+                        {t('Next year', '来季')} · {money(p.renewal)}
+                      </>
+                    )}
                     {p.red ? ' · RS' : ''}
                     {p.draft ? ' · Draft #' + p.draft + ' · ' + p.proTeam : ''}
                   </p>
@@ -659,9 +701,22 @@ export function Profile({ p }: { p: Player }) {
                   </p>
                 </>
               )}
-              <button className="btn primary" onClick={() => open('clip', p)}>
-                <Play size={15} /> {t('Watch film', '映像を見る')}
-              </button>
+              {active && hasOffer(p) && (
+                <div className="proposal">
+                  <b>{t('Our scholarship offer · while enrolled', '自校の奨学金提示 · 在籍中')}</b>
+                  <div>
+                    {p.offer > 0
+                      ? 'NIL · ' +
+                        money(p.offer) +
+                        t(' per year', ' / 年') +
+                        ' × ' +
+                        (p.term || 1) +
+                        ' = ' +
+                        money(p.offer * (p.term || 1))
+                      : t('No NIL attached', 'NILの提示なし')}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -738,7 +793,7 @@ export function Profile({ p }: { p: Player }) {
         {recruit && (
           <>
             <div className="line">
-              <strong>
+              <strong className="hoursLeft">
                 {g.hours}h · ${g.expenses}K
               </strong>
               <span>
@@ -757,7 +812,7 @@ export function Profile({ p }: { p: Player }) {
                   'family',
                   'visit',
                   'camp',
-                  'offer',
+                  ...(!hasOffer(p) ? ['offer'] : ['nil']),
                 ] as Act[]
               ).map((a) => (
                 <ActButton key={a} a={a} p={p} />
@@ -772,15 +827,19 @@ export function Profile({ p }: { p: Player }) {
 export function Deal({ p, view }: { p: Player; view: View }) {
   const { t, g, save, close } = useGame(),
     retain = view === 'retain',
-    offer = view === 'offer' || retain
-  const [amount, set] = useState(retain ? raiseNeeded(g, p) : p.offer >= 0 ? p.offer : p.ask),
-    [pledge, promise] = useState(p.pledge),
-    [term, years] = useState(p.term || 1),
-    [bonus, setBonus] = useState(p.bonus || 0)
+    scholarship = view === 'offer',
+    offer = scholarship || view === 'nil' || retain
+  const firstTerm = retain ? minRenewal(g, p) : p.chosen === g.me ? p.term || 1 : 1
+  const [amount, set] = useState(retain ? raiseNeeded(g, p) : p.offer > 0 ? p.offer : p.ask),
+    [pledge, promise] = useState(0),
+    [term, years] = useState(retain ? firstTerm : Math.min(eligibleYears(p), p.term || 1))
   const a = view as Act
-  const err = locked(g, p, a, amount, bonus)
+  const annual = retain ? p.nil + amount : amount
+  const held = retain ? 0 : p.chosen === g.me ? rate(p) : 0
+  const err = locked(g, p, a, scholarship ? 0 : amount, term)
+  const cost = retain ? renewalCost(g, p, amount) : amount - held
   function submit(v: number) {
-    const reply = act(g, p, a, v, pledge, term, bonus)
+    const reply = act(g, p, a, scholarship ? 0 : v, pledge, term)
     save(reply)
     close()
   }
@@ -811,72 +870,108 @@ export function Deal({ p, view }: { p: Player; view: View }) {
       </div>
       <div className="pad">
         {offer ? (
-          <>
-            <p>
-              {t('Market estimate', '推定相場')} · {money(p.ask)}
-            </p>
-            <label>
-              {retain
-                ? t('Raise ($K)', '昇給（千ドル）')
-                : t('Annual NIL ($K) · 0 = walk-on', '年額（千ドル） · 0は無給')}
-              <input
-                type="number"
-                min="0"
-                value={amount}
-                onChange={(e) => set(Math.max(0, Math.round(+e.target.value)))}
-              />
-            </label>
-            {!retain && (
+          <div className="terms">
+            {scholarship ? (
               <>
+                <h3>{t('Scholarship for the duration of enrollment', '在籍中の奨学金')}</h3>
+                <p>
+                  {t(
+                    'Covers the player while enrolled here and eligible. A scholarship alone can secure a commitment. NIL is a separate, optional agreement.',
+                    '在籍し出場資格がある限り継続。奨学金だけで内定を獲得できます。NILは別途任意の契約です。',
+                  )}
+                </p>
                 <label>
-                  {t('Starter bonus ($K)', '先発ボーナス（千ドル）')}
-                  <input
-                    type="number"
-                    min="0"
-                    value={bonus}
-                    onChange={(e) => setBonus(Math.max(0, Math.round(+e.target.value)))}
-                  />
-                </label>
-                <label>
-                  {t('Term', '契約期間')}
-                  <select value={term} onChange={(e) => years(+e.target.value)}>
-                    {[1, 2, 3].map((n) => (
-                      <option key={n} value={n}>
-                        {n} {t('years', '年')}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t('Promise', '約束')}
+                  {t('Playing time promise', '出場機会の約束')}
                   <select value={pledge} onChange={(e) => promise(+e.target.value)}>
                     {[
                       t('No promise', '約束なし'),
                       t('4 games in year one', '初年度4試合出場'),
-                      t('Start a game in year one', '初年度に1試合先発'),
-                      t('Maintain NIL', '契約金維持'),
-                    ].map((s, i) => (
-                      <option key={s} value={i}>
-                        {s}
+                      t('Start a game in year one', '初年度1試合先発'),
+                    ].map((label, i) => (
+                      <option key={i} value={i}>
+                        {label}
                       </option>
                     ))}
                   </select>
                 </label>
                 <p>
                   {t(
-                    'Coaches control the lineup. Unfulfilled promises cost trust. Money is reserved at commitment.',
-                    '起用はHCが決定。約束違反で信頼が低下。資金は内定時に確保。',
+                    'Coaches set the lineup. Breaking a promise costs trust.',
+                    '起用はHCが決定。約束違反で信頼が低下します。',
                   )}
                 </p>
               </>
+            ) : (
+              <>
+                <p>
+                  {t('Annual market estimate', '年間相場')} · {money(p.ask)}
+                </p>
+                <div className="dealGrid">
+                  <label>
+                    {retain
+                      ? t('Annual raise ($K)', '年間昇給額（千ドル）')
+                      : t('Annual NIL ($K)', 'NIL年額（千ドル）')}
+                    <input
+                      type="number"
+                      min={retain ? 0 : 1}
+                      value={amount}
+                      onChange={(e) => set(Math.max(0, Math.round(+e.target.value)))}
+                    />
+                  </label>
+                  <label>
+                    {t('Contract term', '契約年数')}
+                    <select value={term} onChange={(e) => years(+e.target.value)}>
+                      {Array.from(
+                        { length: eligibleYears(p) - firstTerm + 1 },
+                        (_, n) => n + firstTerm,
+                      ).map((n) => (
+                        <option key={n} value={n}>
+                          {n} {t(n === 1 ? 'year' : 'years', '年')}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <section className="proposal">
+                  <div className="briefLine">
+                    <span>
+                      {g.year + 1} – {g.year + term} · {money(annual)} {t('per year', '年額')}
+                    </span>
+                    <b>
+                      {t('Total', '総額')} {money(annual * term)}
+                    </b>
+                  </div>
+                  {Array.from({ length: term }, (_, i) => i + 1).map((n) => (
+                    <div className="briefLine" key={n}>
+                      <span>
+                        {g.year + n} · {t('Team NIL if signed', '契約後のチームNIL')}
+                      </span>
+                      <strong>
+                        {money(
+                          reserved(g, n) +
+                            annual -
+                            (retain ? payment(g, p, n) : n <= (p.term || 1) ? held : 0),
+                        )}
+                      </strong>
+                    </div>
+                  ))}
+                </section>
+                <p>
+                  {t(
+                    'Annual payments start next season and end at expiry or departure. Renew during retention. Scholarship continues independently.',
+                    '来季から年額を支払い、満了または退部で終了。引き留め期間に更新できます。奨学金は別途継続。',
+                  )}
+                </p>
+                <h3>
+                  {t('Remaining if accepted', '受諾後の来季残額')} · {money(margin(g) - cost)}
+                </h3>
+              </>
             )}
-            <h3>
-              {t('Remaining if accepted', '受諾後の残額')} · {money(margin(g) - amount - bonus)}
-            </h3>
+            {err && <small role="alert">{t(...err)}</small>}
             <button className="btn primary" disabled={!!err} onClick={() => submit(amount)}>
-              {t('Confirm', '決定')} · 2h
+              {t('Confirm', '決定')} · {actions[a][0]}h
             </button>
-          </>
+          </div>
         ) : (
           <>
             <h3>
@@ -915,58 +1010,93 @@ export function Deal({ p, view }: { p: Player; view: View }) {
   )
 }
 
-function filmArt(position: string) {
-  if (position === 'QB') return 'qb'
-  if (position === 'K' || position === 'P') return 'tile sideline'
-  if (['WR', 'TE', 'CB', 'S'].includes(position)) return 'tile catch'
-  if (position === 'RB' || position === 'LB') return 'scene gameday'
-  return 'tile linePlay'
-}
-
 export function Films() {
-  const { t, g, open, save } = useGame()
+  const { g, t, save, ja } = useGame()
+  const submissions = g.pool.filter(
+    (p) => g.films.includes(p.id) && p.chosen < 0 && p.due > g.week && g.week < 44 && p.scout < 100,
+  )
+  const reports = g.analyzed ?? []
+  const process = (players: Player[]) => {
+    const done: number[] = []
+    for (const p of players) {
+      if (locked(g, p, 'film')) continue
+      act(g, p, 'film')
+      done.push(p.id)
+    }
+    save([done.length + ' reels analyzed', done.length + '件のリールを分析'])
+  }
   return (
-    <Panel title={t('Film submissions', '売り込み映像')}>
-      <div className="gallery">
-        {g.films
-          .map((id) => locate(g, id))
-          .filter((p) => !!p && p.chosen < 0)
-          .map(
-            (p) =>
-              p && (
-                <article key={p.id}>
-                  <button className={'thumb ' + filmArt(P[p.pos])} onClick={() => open('clip', p)}>
-                    <Play fill="white" />
-                  </button>
-                  <Person p={p} />
-                  <p>
-                    <Stars n={p.stars} /> #{p.rank}
-                  </p>
-                  <div className="row">
-                    <ActButton p={p} a="film" />
+    <div className="stack">
+      <Panel title={t('Highlight submissions', '届いたハイライト') + ' · ' + submissions.length}>
+        <div className="reelHead">
+          <span>
+            {t(
+              'One hour per reel. Analyze to refine the OVR estimate without adding to your board.',
+              '1件1時間。分析で推定OVRを絞ります。ボードには自動追加しません。',
+            )}
+          </span>
+          <button
+            className="btn primary"
+            disabled={!submissions.length || g.hours < 1 || g.fired}
+            onClick={() => process(submissions)}
+          >
+            {t('Analyze batch', '一括分析')} · {Math.min(submissions.length, Math.floor(g.hours))}h
+          </button>
+        </div>
+        {submissions.map((p) => (
+          <div key={p.id} className="reelRow">
+            <Person p={p} />
+            <Stars n={p.stars} />
+            <span>{playerStyle(p, ja)}</span>
+            <span>OVR {range(p)}</span>
+            <button
+              className="btn primary"
+              disabled={!!locked(g, p, 'film')}
+              onClick={() => process([p])}
+            >
+              {t('Analyze', '分析')} · 1h
+            </button>
+            <button
+              className="btn"
+              onClick={() => {
+                g.films = g.films.filter((id) => id !== p.id)
+                save()
+              }}
+            >
+              {t('Pass', '見送り')}
+            </button>
+          </div>
+        ))}
+      </Panel>
+      {!!reports.length && (
+        <Panel title={t('Analysis results', '分析結果')}>
+          {reports
+            .map((id) => g.pool.find((p) => p.id === id))
+            .map(
+              (p) =>
+                p && (
+                  <div key={p.id} className="reelRow">
+                    <Person p={p} />
+                    <Stars n={p.stars} />
+                    <span>{playerStyle(p, ja)}</span>
+                    <b>OVR {range(p)}</b>
+                    <span>
+                      {t('Confidence', '確度')} {p.scout}%
+                    </span>
                     <button
                       className="btn"
                       onClick={() => {
-                        g.films = g.films.filter((i) => i !== p.id)
-                        g.starred.push(p.id)
+                        toggleBoard(g, p)
                         save()
                       }}
                     >
-                      {t('Pass', '見送り')}
+                      {g.board.includes(p.id) ? '✓' : '+'} Big Board
                     </button>
                   </div>
-                </article>
-              ),
-          )}
-      </div>
-      {!g.films.some((id) => locate(g, id)?.chosen === -1) && (
-        <p className="pad">
-          {t(
-            'All caught up. Open a player file to replay clips.',
-            '確認済み。選手画面から再生できます。',
-          )}
-        </p>
+                ),
+            )}
+        </Panel>
       )}
-    </Panel>
+    </div>
   )
 }

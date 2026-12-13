@@ -1,3 +1,4 @@
+import { hasOffer, eligibleYears, minRenewal, payment, renewalCost } from './contracts'
 import { outreach, situations } from './stories'
 import { schools as S, positions as P, states, need, rules } from './schools'
 import { rnd, person, clamp, pick, first, last } from './random'
@@ -42,6 +43,12 @@ export interface Player {
   interest: number
   trend: number
   scout: number
+  scholarship?: boolean
+  renewal?: number
+  signedTerm?: number
+  reopenedFrom?: number
+  challenge?: boolean
+  reservedCost?: number
   offer: number
   chosen: number
   calls: number
@@ -67,6 +74,8 @@ export interface Player {
   camp?: boolean
 }
 export interface Team {
+  patron?: { name: string; pledge: number; since: number }
+  patronPaid?: number
   rating: number
   nil: number
   used: number
@@ -142,6 +151,7 @@ export interface Game {
   mail: Story[]
   news: Story[]
   films: number[]
+  analyzed?: number[]
   archive: Player[]
   history: Story[]
   games: Match[]
@@ -261,7 +271,7 @@ function base(
     pledge: 0,
   }
 }
-function openingBoard(g: Game) {
+function kickoffLeads(g: Game) {
   // Pick real recruits from the class, with a range of positions and plausible targets.
   const team = you(g)
   const needs = P.map((_, pos) => fit(team, pos))
@@ -281,7 +291,8 @@ function openingBoard(g: Game) {
   // Keep the kickoff mail and the film story tied to their original players even if the board is edited.
   const selected = new Set(targets)
   g.pool = [...targets, ...g.pool.filter((p) => !selected.has(p))]
-  g.board = targets.map((p) => p.id)
+  g.board = []
+  g.analyzed = []
   for (const p of targets.slice(0, 6)) p.scout = 30 + Math.floor(rnd(g.seed, p.id, 52) * 49)
   g.demand = targets[2].id
   const submissions = g.pool.filter((p) => !selected.has(p) && !p.dad && p.stars <= 3)
@@ -357,7 +368,7 @@ function generate(g: Game) {
     }
     return p
   })
-  openingBoard(g)
+  kickoffLeads(g)
 }
 export function report(
   g: Game,
@@ -493,6 +504,8 @@ export function create(
       )
       p.nil = Math.floor(nil * (0.003 + 0.008 * rnd(seed, id, 7)))
       p.ask = p.nil
+      p.scholarship = true
+      p.deal = rules.year + eligibleYears(p)
       return p
     })
     return {
@@ -552,44 +565,66 @@ export function create(
 }
 export const actions = {
   scout: [2, 1, 'Scout', 'スカウト'],
-  film: [1, 0, 'Study film', '映像分析'],
+  film: [1, 0, 'Analyze reel', 'リール分析'],
   call: [1, 0, 'Call player', '電話'],
   message: [0.5, 0, 'Message', 'メッセージ'],
   coach: [1, 0, 'Ask coach', '高校コーチ'],
   family: [3, 2, 'Home visit', '家庭訪問'],
   visit: [3, 4, 'Official visit', '公式訪問'],
   camp: [1, 1, 'Invite to camp', 'キャンプ招待'],
-  offer: [2, 0, 'Make offer', '契約提示'],
+  offer: [1, 0, 'Offer scholarship', '奨学金を提示'],
+  nil: [1, 0, 'Propose NIL', 'NILを提示'],
   retain: [2, 0, 'Retain', '引き留め'],
 } as const
 export type Act = keyof typeof actions
 export const rate = (p: Player) => (p.offer < 0 ? 0 : p.offer + (p.bonus || 0))
-export function locked(g: Game, p: Player, a: Act, value = 0, bonus = 0): Pair | null {
+export function locked(
+  g: Game,
+  p: Player,
+  a: Act,
+  value = 0,
+  term = a === 'retain' ? minRenewal(g, p) : 1,
+): Pair | null {
   if (g.fired) return ['Choose a job first', '就職先を選んでください']
+  if (
+    (a === 'nil' || a === 'retain') &&
+    (!Number.isInteger(term) || term < 1 || term > eligibleYears(p))
+  )
+    return ['Check remaining eligibility', '残りの出場資格を確認してください']
   if (a === 'retain') {
-    if (value < 0 || !Number.isFinite(value)) return ['Invalid amount', '無効な金額']
+    if (term < minRenewal(g, p)) return ['Cannot shorten a signed deal', '既存契約は短縮できません']
+    if (value < 0 || !Number.isSafeInteger(value)) return ['Invalid amount', '無効な金額']
     if (g.week < 45 || g.week > 48 || p.retained || p.year === 4 || p.school !== g.me)
       return [
         'Returning players only · ' + date(g, false, 45, true) + ' – ' + date(g, false, 48, true),
         '在学生のみ · ' + date(g, true, 45, true) + ' – ' + date(g, true, 48, true),
       ]
-    if (margin(g) < value) return ['Over budget', '予算超過']
+    if (margin(g) < renewalCost(g, p, value)) return ['Over budget', '予算超過']
   } else {
     if (
       !g.pool.includes(p) ||
       p.school >= 0 ||
-      (p.chosen >= 0 && p.chosen !== g.me) ||
+      (p.portal && p.chosen >= 0) ||
       (!p.portal && g.week >= 44) ||
       (p.portal && !g.day)
     )
       return ['Recruitment closed', '募集終了']
     if (p.chosen < 0 && p.due <= (p.portal ? g.day : g.week)) return ['Deadline passed', '期限終了']
-    if (p.chosen === g.me && a === 'offer') return ['Already committed', '内定済み']
-    if (
-      a === 'offer' &&
-      (value + bonus > margin(g) || value < 0 || !Number.isFinite(value + bonus) || spots(g) <= 0)
-    )
-      return ['Check available budget and roster space', '予算・残り枠を確認してください']
+    if (a === 'film' && p.scout === 100) return ['Fully evaluated', '評価完了']
+    if (a === 'offer' && (p.chosen === g.me || hasOffer(p)))
+      return ['Scholarship already offered', '奨学金は提示済み']
+    if (a === 'offer' && value !== 0) return ['Use a separate NIL proposal', 'NILは別途提示してください']
+    if (a === 'nil' && !hasOffer(p)) return ['Offer a scholarship first', '先に奨学金を提示してください']
+    if ((a === 'nil' || a === 'offer') && p.chosen !== g.me && spots(g) <= 0)
+      return ['No roster space', '空き枠なし']
+    if (a === 'nil') {
+      if (!Number.isSafeInteger(value) || value <= 0)
+        return ['Enter a positive annual amount', '年額を1以上にしてください']
+      if (value > margin(g) + (p.chosen === g.me ? rate(p) : 0))
+        return ['Check your annual NIL budget', '年間予算を確認してください']
+      if (p.chosen === g.me && (value < p.nil || term < (p.term || 1)))
+        return ['Honor the agreed terms', '内定条件を維持してください']
+    }
     const period = rules.contact(g.week)
     if (
       (period === 'Dead' && !['scout', 'film'].includes(a)) ||
@@ -612,8 +647,15 @@ export function locked(g: Game, p: Player, a: Act, value = 0, bonus = 0): Pair |
   if (g.hours < h || g.expenses < c) return ['Not enough hours or travel funds', '時間または経費不足']
   return null
 }
-export function act(g: Game, p: Player, a: Act, value = 0, pledge = 0, term = 1, bonus = 0): Pair {
-  const err = locked(g, p, a, value, bonus)
+export function act(
+  g: Game,
+  p: Player,
+  a: Act,
+  value = 0,
+  pledge = 0,
+  term = a === 'retain' ? minRenewal(g, p) : 1,
+): Pair {
+  const err = locked(g, p, a, value, term)
   if (err) return err
   const [h, c, en, ja] = actions[a]
   g.hours -= h
@@ -626,13 +668,14 @@ export function act(g: Game, p: Player, a: Act, value = 0, pledge = 0, term = 1,
       return ['Counteroffer: +' + money(min), '希望昇給額 +' + money(min)]
     }
     p.retained = true
-    p.nil += value
-    p.deal = g.year + 1
-    you(g).used += value
+    you(g).used += renewalCost(g, p, value)
+    p.renewal = p.nil + value
+    p.deal = g.year + term
     memo(g, p, en + ' +' + money(value), ja + ' +' + money(value))
     return ['Renewal agreed', '契約更新に合意']
   }
-  if (!g.board.includes(p.id)) g.board.push(p.id)
+  if (a !== 'film' && !g.board.includes(p.id)) g.board.push(p.id)
+  if (p.chosen >= 0 && p.chosen !== g.me && !['film', 'scout'].includes(a)) p.challenge = true
   let change = 0
   if (a === 'film' || a === 'scout') {
     const coach = coachStaff(g).find((c) => c.role === lead(p.pos))!
@@ -643,7 +686,16 @@ export function act(g: Game, p: Player, a: Act, value = 0, pledge = 0, term = 1,
         (g.bg === 2 ? 6 : 0) +
         (g.staff.includes(p.state) ? 10 : 0),
     )
-    if (a === 'film') g.films = g.films.filter((id) => id !== p.id)
+    if (a === 'film' || p.scout === 100) g.films = g.films.filter((id) => id !== p.id)
+    if (a === 'film') {
+      g.analyzed = [p.id, ...(g.analyzed ?? []).filter((id) => id !== p.id)]
+      const result: Pair = [
+        p.name + ' · ' + range(p) + ' OVR · ' + p.scout + '% confidence',
+        p.name + ' · OVR ' + range(p) + ' · 確度 ' + p.scout + '%',
+      ]
+      memo(g, p, ...result)
+      return result
+    }
   }
   if (a === 'camp') p.camp = true
   if (a === 'coach') {
@@ -664,16 +716,26 @@ export function act(g: Game, p: Player, a: Act, value = 0, pledge = 0, term = 1,
   }
   if (a === 'offer') {
     change = (p.offer < 0 ? 8 : 0) + (pledge && !p.pledge ? 9 : 0) + (g.bg === 3 ? 4 : 0)
+    p.offer = 0
+    p.term = 1
+    p.bonus = 0
+    p.pledge = pledge
+  }
+  if (a === 'nil') {
+    if (p.chosen === g.me) {
+      you(g).cost += value - (p.reservedCost ?? rate(p))
+      p.signedTerm = term
+      p.reservedCost = value
+      p.nil = value
+    }
     p.offer = value
     p.term = term
-    p.bonus = bonus
-    p.pledge = pledge
+    p.bonus = 0
   }
   if (a === 'visit' && p.met && value === p.family) change += 4
   p.interest = clamp(p.interest + change)
   p.trend = change
-  const detail =
-    a === 'offer' ? ' ' + money(value) + ' × ' + term + (bonus ? ' + ' + money(bonus) : '') : ''
+  const detail = a === 'nil' ? ' ' + money(value) + ' × ' + term + ' = ' + money(value * term) : ''
   const delta = change ? ' · ' + (change > 0 ? '+' : '') + change : ''
   memo(g, p, en + detail + delta, ja + detail + delta)
   return change < 0
@@ -721,7 +783,7 @@ export function bids(g: Game, p: Player) {
         values[4] * 0.13 +
         shortage * 0.07 +
         (mine && p.pledge && p.motive === 0 ? 6 : 0) +
-        (mine && p.term ? p.term - 1 : 0)
+        (mine && amount > 0 && p.term ? p.term - 1 : 0)
       const available =
         amount >= 0 &&
         amount + (mine ? p.bonus || 0 : 0) <= t.nil - t.used - t.cost &&
@@ -753,7 +815,7 @@ export const ability = (p: Player, i: number) =>
   clamp(p.talent + (i < 0 ? 0 : Math.round(rnd(p.id, 31, i) * 24 - 10)))
 export function range(p: Player, i = -1) {
   const v = ability(p, i)
-  if (p.portal && i < 0) return String(v)
+  if ((p.portal || p.scout === 100) && i < 0) return String(v)
   const spread = Math.ceil((100 - p.scout) * 0.18) + 2
   const anchor = Math.round(v + (rnd(p.id, i, 14) - 0.5) * spread)
   return p.scout || p.year ? clamp(anchor - spread) + '–' + clamp(anchor + spread) : '—'
@@ -769,9 +831,99 @@ export const momentNames = [
   ['Friends reunited', '親友との再会'],
   ['For my family', '家族のために'],
   ['Last-minute flip', '最後の逆転'],
-  ['Walk-on dream', '夢への挑戦'],
+  ['Scholarship secured', '奨学金を獲得'],
   ['Commitment withdrawn', '内定撤回'],
 ]
+function book(g: Game, p: Player, school: number, amount: number) {
+  const t = g.teams[school]
+  p.chosen = school
+  p.nil = amount
+  p.signedTerm =
+    school === g.me ? p.term || 1 : 1 + Math.floor(rnd(p.id, g.year, 880) * eligibleYears(p))
+  p.reservedCost = school === g.me ? rate(p) : amount
+  t.count++
+  t.cost += p.reservedCost
+  t.points += p.stars ** 2 + 1
+  p.challenge = false
+}
+
+function release(g: Game, p: Player) {
+  const team = g.teams[p.chosen]
+  team.count--
+  team.cost -= p.reservedCost ?? (p.chosen === g.me ? rate(p) : p.nil)
+  team.points -= p.stars ** 2 + 1
+  p.chosen = -1
+  p.nil = 0
+  delete p.signedTerm
+  delete p.reservedCost
+}
+
+function reconsider(g: Game, p: Player, watched: boolean) {
+  if (p.portal || p.reopenedFrom !== undefined || g.week > 41 || rules.contact(g.week) === 'Dead') return
+  const mine = p.chosen === g.me
+  const chance = mine ? (p.interest < 68 ? 0.04 : p.interest < 85 ? 0.005 : 0) : 0.0025
+  if (rnd(g.seed, g.year, p.id, g.week, 827) >= chance) return
+  const from = p.chosen
+  p.reopenedFrom = from
+  release(g, p)
+  p.due = g.week + 2
+  if (rules.contact(p.due) === 'Dead') p.due = 27
+  const title: Pair = [
+    p.name + ' decommits from ' + S[from].name,
+    p.name + ' が ' + S[from].name + ' への内定を撤回',
+  ]
+  const body: Pair = [
+    'Open again · Decision ' + date(g, false, p.due),
+    '再募集 · 発表 ' + date(g, true, p.due),
+  ]
+  memo(g, p, ...title)
+  if (mine || watched) report(g, 'decision', title, body, p, mine ? 11 : undefined)
+  if (mine || p.stars >= 4) report(g, 'national', title, body, p, undefined, true)
+}
+
+// Recheck competing offers against live budgets before locking the class.
+// Verbal commitments carry a loyalty advantage. Only interested challengers
+// get a second look. A failed challenge never releases the original seat.
+function signingDay(g: Game, board: Set<number>) {
+  for (const p of g.pool) {
+    const from = p.chosen
+    if (from < 0 || p.portal) continue
+    const ours = from === g.me
+    const push = !ours && p.challenge && hasOffer(p)
+    const chance = ours ? (p.interest >= 85 ? 0.02 : p.interest >= 68 ? 0.12 : 0.48) : 0.055
+    const contested = rnd(g.seed, g.year, p.id, 901) < chance
+    if (!push && !contested) continue
+    const offers = bids(g, p)
+    const incumbent = offers.find((b) => b.i === from)
+    if (!incumbent) continue
+    const score = (b: typeof incumbent) => b.score + 12 * rnd(g.seed, g.year, p.id, b.i, 902)
+    const best = offers
+      .filter((b) => b.i !== from && b.available && (b.i === g.me ? push : contested))
+      .sort((a, b) => score(b) - score(a))[0]
+    if (!best || score(best) <= score(incumbent) + 4) {
+      if (push)
+        report(
+          g,
+          'decision',
+          [p.name + ' stays with ' + S[from].name, p.name + ' は ' + S[from].name + ' に残留'],
+          ['Signed with the original school.', '当初の内定先と契約。'],
+          p,
+        )
+      continue
+    }
+    release(g, p)
+    book(g, p, best.i, best.amount)
+    const title = p.name + ' · ' + S[from].name + ' → ' + S[best.i].name
+    const body: Pair = ['Signing Day flip · ' + P[p.pos], 'サイン日に進学先変更 · ' + P[p.pos]]
+    memo(g, p, title, title)
+    if (ours || best.i === g.me || board.has(p.id)) {
+      const e = report(g, 'decision', [title, title], body, p, ours || best.i === g.me ? 9 : undefined)
+      e.win = best.i
+      e.finalists = [from, best.i]
+    }
+    report(g, 'national', [title, title], body, p, undefined, true)
+  }
+}
 function commit(g: Game, p: Player) {
   const list = bids(g, p).filter((b) => b.available)
   const best = list
@@ -848,35 +1000,28 @@ function commit(g: Game, p: Player) {
     ).topic = 'reconsider'
     return
   }
-  p.chosen = best.i
-  p.nil = best.amount
-  t.count++
-  t.cost += mine ? rate(p) : best.amount
-  t.points += p.stars ** 2 + 1
-  if (!mine) {
-    p.pledge = 0
-    p.term = 1
-    p.bonus = 0
-  }
+  book(g, p, best.i, best.amount)
   if (watched || mine || rescheduled) {
     const friend =
       mine && t.count > 1 && g.pool.find((q) => q !== p && q.chosen === best.i && q.state === p.state)
     const scene =
-      best.amount === 0
-        ? 10
-        : p.dad
-          ? 3
-          : p.met && p.met !== p.family + 1
-            ? 2
-            : p.old !== undefined
-              ? 9
-              : best.i !== list[0].i
-                ? 5
-                : friend
-                  ? 7
-                  : p.state === S[best.i].state
-                    ? 4
-                    : [0, 1, 6, 8][p.id % 4]
+      p.reopenedFrom !== undefined && best.i !== p.reopenedFrom
+        ? 9
+        : best.amount === 0
+          ? 10
+          : p.dad
+            ? 3
+            : p.met && p.met !== p.family + 1
+              ? 2
+              : p.old !== undefined
+                ? 9
+                : best.i !== list[0].i
+                  ? 5
+                  : friend
+                    ? 7
+                    : p.state === S[best.i].state
+                      ? 4
+                      : [0, 1, 6, 8][p.id % 4]
     const title = p.name + ' → ' + S[best.i].name
     const e = report(
       g,
@@ -1161,7 +1306,14 @@ function openPortal(g: Game) {
         rnd(p.id, g.seed, g.year, 8) * 100 >= risk(p) * 0.16 * (p.deal && p.deal > g.year ? 0.5 : 1)
       )
         return true
-      t.used -= p.nil
+      t.used -= payment(g, p, 1)
+      delete p.deal
+      delete p.renewal
+      delete p.scholarship
+      delete p.signedTerm
+      delete p.reservedCost
+      delete p.challenge
+      delete p.reopenedFrom
       if (i === g.me)
         report(
           g,
@@ -1221,6 +1373,43 @@ function resolvePromise(g: Game, p: Player) {
   )
   p.pledge = 0
 }
+// Each summer a major donor may enter or leave any program. Core funds persist.
+// Pledges affect next season only. Existing commitments are always funded.
+export function reviewDonors(g: Game) {
+  g.teams.forEach((team, i) => {
+    const roll = rnd(g.seed, g.year, i, 990)
+    const donor = team.patron
+    const relationship = g.backers?.[i]?.[3]?.relationship ?? 50
+    let title: Pair, body: Pair
+    if (donor) {
+      if (roll > 0.22 - (relationship - 50) * 0.002) return
+      title = [S[i].name + ' loses ' + donor.name, S[i].name + ' · ' + donor.name + ' が撤退']
+      const reason = rnd(g.seed, g.year, i, 993) < 0.5
+      body = [
+        (reason ? 'A business downturn ended the pledge.' : 'The donor retired from athletics giving.') +
+          ' −' +
+          money(donor.pledge) +
+          ' next year.',
+        (reason ? '経営不振により支援終了。' : '寄付活動を引退。') + ' 来季 −' + money(donor.pledge),
+      ]
+      delete team.patron
+      if (g.backers?.[i]) g.backers[i] = g.backers[i].slice(0, 3)
+    } else {
+      if (roll >= 0.16) return
+      const name = person(Math.floor(rnd(g.seed, g.year, i, 991) * 1e8))
+      const pledge = Math.round(1500 + rnd(g.seed, g.year, i, 992) * 8500)
+      team.patron = { name, pledge, since: g.year }
+      title = [S[i].name + ' lands a major donor', S[i].name + ' に大型寄付']
+      body = [
+        name + ' sold a company and pledged ' + money(pledge) + ' per year starting next season.',
+        '卒業生の' + name + ' が事業売却を機に来季から年' + money(pledge) + 'の支援を表明。',
+      ]
+    }
+    if (i === g.me) report(g, 'booster', title, body)
+    report(g, 'national', title, body, undefined, undefined, true)
+  })
+}
+
 function turnover(g: Game) {
   const me = you(g)
   const gems = me.players.filter((p) => p.yearSigned && p.stars < 3 && p.starts >= 6).length
@@ -1277,6 +1466,10 @@ function turnover(g: Game) {
           p.games + ' GP · ' + p.starts + ' GS · ' + p.stats + ' ' + stat(p.pos),
           p.games + '試合 · 先発' + p.starts + ' · ' + p.stats + ' ' + stat(p.pos),
         )
+      const nextPay = payment(g, p, 1)
+      if (p.school === g.me && p.nil > 0 && !nextPay) memo(g, p, 'NIL agreement expired', 'NIL契約満了')
+      p.nil = nextPay
+      delete p.renewal
       if (p.year === 1 && p.games <= 4 && !p.red) p.red = true
       else p.year++
       p.talent = clamp(p.talent + Math.floor(p.growth * 0.6 + p.games * 0.13 + t.rating * 0.016), 35, 99)
@@ -1290,9 +1483,10 @@ function turnover(g: Game) {
       t.coach = person(g.year * 317 + i)
       t.scheme = (t.scheme + 1) % 4
     }
+    t.patronPaid = t.patron?.pledge ?? 0
     t.nil = Math.max(
       t.players.reduce((a, p) => a + p.nil, 0) + t.cost,
-      salary(t.rating, i) + (i === g.me ? g.boost : 0),
+      salary(t.rating, i) + (i === g.me ? g.boost : t.patronPaid),
     )
     t.wins = t.loss = t.points = t.count = t.cost = 0
   })
@@ -1305,13 +1499,18 @@ function turnover(g: Game) {
       continue
     }
     p.school = p.chosen
+    p.scholarship = true
+    p.deal = g.year + (p.nil ? Math.min(eligibleYears(p), p.signedTerm ?? p.term ?? 1) : 0)
+    if (p.chosen !== g.me) {
+      p.pledge = 0
+      p.bonus = 0
+    }
     p.year = p.portal ? p.year + 1 : 1
     p.games = p.starts = p.stats = p.injury = 0
     p.portal = false
     g.teams[p.school].players.push(p)
     if (p.chosen === g.me) {
       p.yearSigned ??= g.year
-      p.deal = g.year + (p.term || 1)
       memo(
         g,
         p,
@@ -1330,7 +1529,9 @@ function turnover(g: Game) {
         t.players.push(base(g.seed, id, pos, i, 1, 40 + Math.floor(rnd(g.seed, id, 34) * 20)))
       }
     }
-    t.used = t.players.filter((p) => p.year < 4).reduce((a, p) => a + p.nil, 0)
+    t.used = t.players
+      .filter((p) => p.year < 4 && (p.deal ?? Infinity) > g.year + 1)
+      .reduce((a, p) => a + p.nil, 0)
   })
   g.year++
   g.week = 1
@@ -1350,21 +1551,25 @@ function turnover(g: Game) {
 }
 export function changeJob(g: Game, i: number) {
   if (!g.jobs.includes(i)) return
+  const previous = g.me
   g.me = i
-  g.boost = 0
+  g.boost = you(g).patronPaid ?? 0
   g.demand = g.pool.find((p) => p.chosen < 0 && p.due > g.week && !p.portal && p.stars >= 3)?.id ?? 0
   const staff = coachStaff(g)
   g.jobs = []
   g.fired = false
   g.rep = Math.max(30, g.rep)
   for (const p of g.pool) {
-    if (p.chosen >= 0) continue
-    p.rivals = p.rivals.filter((v) => v !== i)
-    p.offer = -1
+    p.rivals = [...new Set([...p.rivals, previous])].filter((v) => v !== i)
+    p.offer = p.chosen === i ? p.nil : -1
+    p.term = p.chosen === i ? (p.signedTerm ?? 1) : 1
+    p.challenge = false
+    p.bonus = 0
     p.pledge = 0
     p.interest = clamp(32 + nearby(p.state, S[i].state) * 12 + pipeline(g, p.state, staff).total)
   }
   g.board = []
+  g.analyzed = []
   report(g, 'coach', ['Staff requests', '補強指示'], staffBrief(g))
   report(
     g,
@@ -1421,6 +1626,7 @@ export function advance(g: Game) {
         ['Kickoff is approaching', '開幕直前'],
         ['Your head coach will select starters automatically.', 'HCが自動で先発を決定します。'],
       )
+    if (g.week === 26) reviewDonors(g)
     if (g.week === 11) draft(g)
     if (g.week === 40)
       you(g)
@@ -1440,7 +1646,13 @@ export function advance(g: Game) {
     }
     if (g.week % 4 === 0 && g.week < 36) {
       const submissions = g.pool.filter(
-        (p) => p.chosen < 0 && p.due > g.week && p.stars <= 3 && !g.films.includes(p.id),
+        (p) =>
+          p.chosen < 0 &&
+          p.due > g.week &&
+          p.stars <= 3 &&
+          p.scout < 100 &&
+          !g.films.includes(p.id) &&
+          !g.analyzed?.includes(p.id),
       )
       if (submissions.length) {
         const p = pick(submissions, rnd(g.seed, g.year, g.week, 54))
@@ -1455,6 +1667,7 @@ export function advance(g: Game) {
       }
     }
     if (g.week === 44) {
+      signingDay(g, board)
       for (const p of g.pool)
         if (p.chosen < 0 && board.has(p.id) && p.offer >= 0)
           report(
@@ -1478,22 +1691,7 @@ export function advance(g: Game) {
     if (p.portal ? !g.day : g.week >= 44) continue
     const now = p.portal ? g.day : g.week
     if (p.chosen >= 0) {
-      if (p.chosen === g.me && p.interest < 68 && !p.portal && rnd(g.year, p.id, now) < 0.04) {
-        const t = you(g)
-        t.count--
-        t.cost -= rate(p)
-        t.points -= p.stars ** 2 + 1
-        p.chosen = -1
-        p.due = Math.min(43, now + 2)
-        report(
-          g,
-          'decision',
-          [p.name + ' reopens recruitment', p.name + ' が内定撤回'],
-          ['Call before the deadline.', '期限前に連絡しよう。'],
-          p,
-          11,
-        )
-      }
+      reconsider(g, p, board.has(p.id))
       continue
     }
     if (board.has(p.id)) {

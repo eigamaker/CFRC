@@ -307,15 +307,15 @@ function Guide({ t }: { t: Translate }) {
       <h3>{t('Build your board', '候補を選ぶ')}</h3>
       <p>
         {t(
-          'As recruiting coordinator, you scout a fresh class of 5,000 prospects each year. Watch film and compare prospects with the openings on your roster.',
+          'As recruiting coordinator, you scout a fresh class of 5,000 prospects each year. Analyze reels and compare prospects with the openings on your roster.',
           '毎年5,000人の高校生が登場。映像とスカウト情報を使い、補強が必要なポジションから候補を選びましょう。',
         )}
       </p>
       <h3>{t('Make the pitch', '選手を勧誘する')}</h3>
       <p>
         {t(
-          'Spend your weekly hours on calls and visits. Find out what the family values, then make an NIL offer before the player’s decision week.',
-          '毎週の活動時間を電話や訪問に割り当てて家族の希望を聞き、決断週までにNIL契約を提示しましょう。',
+          'Spend your weekly hours on calls and visits. Find out what the family values, then offer a scholarship and negotiate optional NIL.',
+          '毎週の活動時間を電話や訪問に割り当てて家族の希望を聞き、奨学金を提示し、必要に応じてNIL契約を交渉しましょう。',
         )}
       </p>
       <h3>{t('Get the signature', 'サインまで追いかける')}</h3>

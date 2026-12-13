@@ -1,3 +1,4 @@
+import { OfficeBrief } from './Staff'
 import { headlines } from './strategy'
 import { Face } from './ui'
 export { Roster } from './Roster'
@@ -179,7 +180,9 @@ export function Office() {
               </div>
               <button
                 className="btn gold"
-                onClick={() => go(signing ? 'board' : market ? (g.day ? 'portal' : 'roster') : 'games')}
+                onClick={() =>
+                  go(signing ? 'board' : market ? (g.day ? 'portal' : 'roster') : 'calendar')
+                }
               >
                 {t('View details', '詳細')}
                 <ArrowRight size={16} />
@@ -249,7 +252,29 @@ export function Office() {
         </div>
       </section>
       <Resources />
-      <Board page="office" />
+      <OfficeBrief />
+      {g.board.length ? (
+        <Board page="office" />
+      ) : (
+        <Panel
+          title={t('Big Board', 'ボード')}
+          link={t('Find prospects', '候補検索')}
+          on={() => go('search')}
+        >
+          <div className="emptyBoard">
+            <b>{t('Your board is empty.', 'まだ選手を登録していません。')}</b>
+            <p>
+              {t(
+                'Bookmark prospects or review the highlight reels in your inbox.',
+                '候補一覧から選手を登録するか、届いたリールを分析しましょう。',
+              )}
+            </p>
+            <button className="btn primary" onClick={() => go('film')}>
+              {t('Film Room', '映像室')} <ArrowRight size={14} />
+            </button>
+          </div>
+        </Panel>
+      )}
       <div className="stack">
         <Messages compact />
         <section className="classCard">
@@ -279,7 +304,7 @@ export function Calendar() {
     [17, 'Official visits', '公式訪問'],
     [20, 'Summer camp', 'キャンプ'],
     [22, 'Dead period', '接触禁止'],
-    [26, 'Contact resumes', '接触再開'],
+    [26, 'Contact resumes & donor review', '接触再開・寄付見直し'],
     [27, 'Season opener', 'シーズン開幕'],
     [40, 'Promise review', '約束を評価'],
     [41, 'Last official visits', '最終公式訪問'],
@@ -331,21 +356,24 @@ export function Calendar() {
           </h2>
         </div>
       </section>
-      <Panel title={g.year + ' / ' + t('Season calendar', '年間予定')}>
-        {lines(upcoming)}
-        {!!past.length && (
-          <details className="past">
-            <summary>
-              {t('Past events', '終了したイベント')} · {past.length}
-            </summary>
-            {lines(past)}
-          </details>
-        )}
-      </Panel>
+      <div className="calendarSplit">
+        <Panel title={g.year + ' / ' + t('Season calendar', '年間予定')}>
+          {lines(upcoming)}
+          {!!past.length && (
+            <details className="past">
+              <summary>
+                {t('Past events', '終了したイベント')} · {past.length}
+              </summary>
+              {lines(past)}
+            </details>
+          )}
+        </Panel>
+        <Games />
+      </div>
     </div>
   )
 }
-export function Games() {
+function Games() {
   const { g, t, ja } = useGame(),
     [m, set] = useState<Match>(),
     [live, watch] = useState(false),
@@ -365,7 +393,7 @@ export function Games() {
   }, [step, m, live, playing])
 
   return (
-    <Panel title={t('Schedule', '試合日程') + ' · ' + team.wins + '–' + team.loss}>
+    <Panel title={t('Gameday', '試合日程') + ' · ' + team.wins + '–' + team.loss}>
       <div className="schedule">
         {matches.map((m) => (
           <button
@@ -449,7 +477,7 @@ export function Games() {
               </>
             ) : (
               <>
-                <Field match p={p} />
+                <Field p={p} />
                 {p && (
                   <div className="line">
                     {t('Featured player', '注目選手')} · {p.name} / {P[p.pos]}

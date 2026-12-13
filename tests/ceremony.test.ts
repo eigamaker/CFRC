@@ -20,7 +20,8 @@ function recruit(seed: number, index: number, interest = 71) {
   })
   g.pool = [p, ...g.pool.filter((q) => q !== p)]
   g.board = [p.id]
-  act(g, p, 'offer', p.ask)
+  act(g, p, 'offer')
+  act(g, p, 'nil', p.ask)
   g.week = p.due - 1
   return { g, p }
 }

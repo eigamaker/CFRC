@@ -1,9 +1,10 @@
+import { onAid, payment, reserved } from './contracts'
 import { useState } from 'react'
 import { ArrowUpDown, ArrowRight } from 'lucide-react'
 import { type Player, depth, margin, money, risk, spots, stat, you } from './engine'
 import { positions as P, rules } from './schools'
 import { useGame, Panel, Toggle, Meter, Person } from './ui'
-import { plan, backers } from './strategy'
+import { plan, backers, breakdown } from './strategy'
 import { ActButton } from './recruit'
 import { date } from './dates'
 
@@ -84,7 +85,17 @@ export function Roster({ moneyPage = false }) {
   return (
     <div className="rosterPage">
       {moneyPage ? (
-        <Budget />
+        <>
+          <Budget />
+          <div className="commitmentsBar">
+            <b>{t('Reserved NIL', '契約済みNIL')}</b>
+            {[1, 2, 3, 4].map((n) => (
+              <span key={n}>
+                {g.year + n} <strong>{money(reserved(g, n))}</strong>
+              </span>
+            ))}
+          </div>
+        </>
       ) : (
         <section className="panel rosterCounts">
           <strong>
@@ -163,6 +174,13 @@ export function Roster({ moneyPage = false }) {
                   {t('Need', '必要')} {r.need} ↗
                 </button>
               </div>
+              <div className="roomDetail">
+                <span>
+                  {t('Target', '目標')} {r.target} · {t('Returning', '残留')} {r.current - r.seniors} ·{' '}
+                  {t('Commits', '内定')} {r.commits}
+                </span>
+                {r.need > 0 && <strong>{breakdown(team, r, ja)}</strong>}
+              </div>
               {sorted
                 .filter((p) => p.pos === r.pos)
                 .map((p) => (
@@ -185,7 +203,9 @@ export function Roster({ moneyPage = false }) {
                                 : risk(p) + '%'
                               : p.nil
                                 ? money(p.nil)
-                                : t('Walk-on', '無給')}
+                                : onAid(p)
+                                  ? t('Aid only', '奨学金')
+                                  : t('Walk-on', '奨学金なし')}
                     </span>
                     <i>{p.injury ? 'OUT' : p.retained ? '✓' : p.red ? 'RS' : ''}</i>
                   </button>
@@ -229,7 +249,20 @@ export function Roster({ moneyPage = false }) {
                     </td>
                     <td>{p.games}</td>
                     <td>{p.starts}</td>
-                    <td>{money(p.nil)}</td>
+                    <td>
+                      {money(p.nil)}
+                      {p.nil > 0 && p.deal && (
+                        <small className="expires">
+                          {t('Through ', '満了 ')}
+                          {p.deal}
+                        </small>
+                      )}
+                      {p.renewal !== undefined && (
+                        <small className="expires">
+                          {g.year + 1} · {money(p.renewal)}
+                        </small>
+                      )}
+                    </td>
                     <td>
                       {p.stats} {stat(p.pos)}
                     </td>
@@ -268,7 +301,9 @@ export function Roster({ moneyPage = false }) {
                       return (
                         <td key={n}>
                           <b className={vals.length < r.target ? 'down' : ''}>
-                            {moneyPage ? money(vals.reduce((s, p) => s + p.nil, 0)) : vals.length}
+                            {moneyPage
+                              ? money(vals.reduce((s, p) => s + payment(g, p, n), 0))
+                              : vals.length}
                           </b>
                         </td>
                       )

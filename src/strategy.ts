@@ -74,22 +74,51 @@ export function plan(g: Game) {
     current: 0,
     seniors: 0,
     commits: 0,
+    preferredReturning: 0,
+    preferredOpen: 0,
+    otherOpen: 0,
     matched: 0,
     need: 0,
   }))
   for (const p of team.players) {
     rooms[p.pos].current++
     if (p.year >= 4) rooms[p.pos].seniors++
+    else if (fitsRequest(team, p)) rooms[p.pos].preferredReturning++
   }
   for (const p of g.pool)
     if (p.chosen === g.me) {
       rooms[p.pos].commits++
       if (fitsRequest(team, p)) rooms[p.pos].matched++
     }
-  for (const r of rooms) r.need = Math.max(0, r.target - r.current + r.seniors - r.commits)
+  for (const r of rooms) {
+    r.need = Math.max(0, r.target - r.current + r.seniors - r.commits)
+    // Aim for a 60/40 mix across the whole room, including returning players.
+    const preferredGoal = Math.round(r.target * 0.6)
+    r.preferredOpen = clamp(preferredGoal - r.preferredReturning - r.matched, 0, r.need)
+    r.otherOpen = r.need - r.preferredOpen
+  }
   return rooms
 }
 
+export type Room = ReturnType<typeof plan>[number]
+export function breakdown(team: Team, r: Room, ja: boolean) {
+  const secondary = styleName(r.pos, !preference(team, r.pos), ja)
+  return (
+    [
+      r.preferredOpen && requests(team, r.pos, ja) + ' × ' + r.preferredOpen,
+      r.otherOpen && secondary + ' × ' + r.otherOpen,
+    ]
+      .filter(Boolean)
+      .join(' · ') || '—'
+  )
+}
+export const fillsNeed = (t: Team, p: Player, r: Room) =>
+  (fitsRequest(t, p) ? r.preferredOpen : r.otherOpen) > 0
+export function priority(rooms: Room[], role: string) {
+  return rooms
+    .filter((r) => r.need && (role === 'HC' || lead(r.pos) === role))
+    .sort((a, b) => b.need - a.need)[0]
+}
 const hotbeds = 'CA TX FL GA OH LA PA AL NC MI NJ AZ WA VA TN'.split(' ')
 export function coachStaff(g: Game) {
   const team = g.teams[g.me]
@@ -133,7 +162,15 @@ export function staffBrief(g: Game): Pair {
       .map((role) => {
         const r = rooms.find((r) => lead(r.pos) === role && r.need)
         return r
-          ? role + ' · ' + positions[r.pos] + ' × ' + r.need + ' (' + requests(team, r.pos, ja) + ')'
+          ? role +
+              ' · ' +
+              positions[r.pos] +
+              ' · ' +
+              r.need +
+              (ja ? '人' : ' total') +
+              ' (' +
+              breakdown(team, r, ja) +
+              ')'
           : ''
       })
       .filter(Boolean)
@@ -172,13 +209,22 @@ export function backers(g: Game) {
   const signed = g.pool.filter((p) => p.chosen === g.me)
   const focus = g.pool.find((p) => p.id === g.demand)
   const local = signed.filter((p) => p.state === schools[g.me].state).length
-  const system = signed.filter((p) => fitsRequest(team, p)).length
+  const system = plan(g).reduce((sum, r) => {
+    const left = Math.max(0, r.target - r.current + r.seniors)
+    const preferred = clamp(Math.round(r.target * 0.6) - r.preferredReturning, 0, left)
+    return sum + Math.min(preferred, r.matched) + Math.min(left - preferred, r.commits - r.matched)
+  }, 0)
   const goals = [focus?.chosen === g.me, local >= 2, system >= 4]
-  return ['Alumni Circle', 'Home State Fund', 'Gridiron Partners'].map((name, i) => {
+  const names = ['Alumni Circle', 'Home State Fund', 'Gridiron Partners']
+  if (team.patron) {
+    names.push(team.patron.name)
+    goals.push(signed.some((p) => p.stars >= 4))
+  }
+  return names.map((name, i) => {
     const contact = g.backers?.[g.me]?.[i] ?? { relationship: 50 }
-    const pct = [10, 5, 5][i]
+    const pct = [10, 5, 5, 5][i]
     const done = goals[i]
-    const progress = [Number(done), local, system][i]
+    const progress = [Number(done), local, system, Number(done)][i]
     const rate = (done ? pct : 0) + (contact.relationship - 50) / 25
     return {
       ...contact,
@@ -187,8 +233,8 @@ export function backers(g: Game) {
       done,
       pct,
       progress,
-      goal: [1, 2, 4][i],
-      amount: Math.round((team.nil * rate) / 100),
+      goal: [1, 2, 4, 1][i],
+      amount: Math.round((team.nil * rate) / 100) + (i === 3 ? team.patron!.pledge : 0),
       met: contact.last === turn(g),
     }
   })
