@@ -2,6 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Keep local games, offline copies and Cloudflare previews out of production analytics.
+      if (location.hostname === 'cfrc.profilecode.codes') {
+        window.dataLayer = window.dataLayer || []
+        window.gtag = function gtag() {
+          window.dataLayer.push(arguments)
+        }
+        window.gtag('js', new Date())
+
+        const tag = document.createElement('script')
+        tag.async = true
+        tag.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-MLHPGPRJ'
+        document.head.appendChild(tag)
+      }
+    </script>
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#041c17" />
     <link rel="icon" href="/rc.svg" />
